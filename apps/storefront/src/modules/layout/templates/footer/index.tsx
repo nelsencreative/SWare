@@ -1,9 +1,8 @@
-import { listCategories } from "@lib/data/categories";
-import { listCollections } from "@lib/data/collections";
-import { Text, clx } from "@modules/common/components/ui";
+import { listCategories } from "@lib/data/categories"
+import { listCollections } from "@lib/data/collections"
+import { clx } from "@modules/common/components/ui"
 
-import LocalizedClientLink from "@modules/common/components/localized-client-link";
-import MedusaCTA from "@modules/layout/components/medusa-cta";
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 export default async function Footer() {
   const [{ collections }, productCategories] = await Promise.all([
@@ -12,204 +11,148 @@ export default async function Footer() {
       fields:
         "id,name,handle,parent_category_id,category_children.id,category_children.name,category_children.handle",
     }),
-  ]);
+  ])
+
+  const linkClass =
+    "text-small-regular text-sware-muted hover:text-sware-brand transition-colors"
+  const headingClass = "font-mono text-[10px] uppercase tracking-[0.2em] text-sware-fg"
 
   return (
-    <footer className="border-t border-ui-border-base w-full">
-      <div className="content-container flex flex-col w-full">
-        <div className="flex flex-col gap-y-6 xsmall:flex-row items-start justify-between py-40">
-          <div>
+    <footer className="border-t border-sware-border w-full bg-sware-bg mt-16">
+      <div className="content-container w-full">
+        <div className="grid grid-cols-2 small:grid-cols-12 border-b border-sware-border">
+          <div className="col-span-2 small:col-span-4 py-10 small:py-14 pr-6 small:border-r border-sware-border">
             <LocalizedClientLink
               href="/"
-              className="txt-compact-xlarge-plus text-ui-fg-subtle hover:text-ui-fg-base uppercase"
+              className="inline-flex items-center gap-1 text-2xl font-semibold uppercase tracking-[-0.04em] text-sware-fg hover:text-sware-brand transition-colors"
+              data-testid="footer-store-link"
             >
-              Medusa Store
+              SWare
+              <span
+                className="inline-block h-2 w-2 -translate-y-1.5 bg-sware-brand"
+                aria-hidden="true"
+              />
             </LocalizedClientLink>
+            <p className="mt-4 max-w-xs text-small-regular text-sware-muted">
+              Shop the full SWare catalogue by collection and category. Real-time
+              pricing, regions, and stock come straight from the store backend.
+            </p>
           </div>
-          <div className="text-small-regular gap-10 md:gap-x-16 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-            {productCategories && productCategories?.length > 0 && (
-              <div className="flex flex-col gap-y-2">
-                <span className="txt-small-plus txt-ui-fg-base">
-                  Categories
-                </span>
-                <ul
-                  className="grid grid-cols-1 gap-2"
-                  data-testid="footer-categories"
-                >
-                  {productCategories?.slice(0, 6).map((c) => {
-                    if (c.parent_category_id) {
-                      return;
-                    }
 
-                    const children =
-                      c.category_children?.map((child) => ({
-                        name: child.name,
-                        handle: child.handle,
-                        id: child.id,
-                      })) || null;
+          <div className="col-span-1 small:col-span-2 py-10 small:py-14 px-4 small:px-6 small:border-r border-sware-border">
+            <span className={headingClass}>Shop</span>
+            <ul className="mt-4 flex flex-col gap-2">
+              <li>
+                <LocalizedClientLink href="/store" className={linkClass}>
+                  All products
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/search" className={linkClass}>
+                  Search
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/account" className={linkClass}>
+                  Account
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/cart" className={linkClass}>
+                  Cart
+                </LocalizedClientLink>
+              </li>
+            </ul>
+          </div>
 
-                    return (
-                      <li
-                        className="flex flex-col gap-2 text-ui-fg-subtle txt-small"
-                        key={c.id}
-                      >
-                        <LocalizedClientLink
-                          className={clx(
-                            "hover:text-ui-fg-base",
-                            children && "txt-small-plus"
-                          )}
-                          href={`/categories/${c.handle}`}
-                          data-testid="category-link"
-                        >
-                          {c.name}
-                        </LocalizedClientLink>
-                        {children && (
-                          <ul className="grid grid-cols-1 ml-3 gap-2">
-                            {children &&
-                              children.map((child) => (
-                                <li key={child.id}>
-                                  <LocalizedClientLink
-                                    className="hover:text-ui-fg-base"
-                                    href={`/categories/${child.handle}`}
-                                    data-testid="category-link"
-                                  >
-                                    {child.name}
-                                  </LocalizedClientLink>
-                                </li>
-                              ))}
-                          </ul>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            {collections && collections.length > 0 && (
-              <div className="flex flex-col gap-y-2">
-                <span className="txt-small-plus txt-ui-fg-base">
-                  Collections
-                </span>
-                <ul
-                  className={clx(
-                    "grid grid-cols-1 gap-2 text-ui-fg-subtle txt-small",
-                    {
-                      "grid-cols-2": (collections?.length || 0) > 3,
-                    }
-                  )}
-                >
-                  {collections?.slice(0, 6).map((c) => (
+          <div className="col-span-1 small:col-span-2 py-10 small:py-14 px-4 small:px-6 small:border-r border-sware-border">
+            <span className={headingClass}>Categories</span>
+            {productCategories && productCategories.length > 0 ? (
+              <ul
+                className="mt-4 flex flex-col gap-2"
+                data-testid="footer-categories"
+              >
+                {productCategories
+                  .filter((c) => !c.parent_category_id)
+                  .slice(0, 6)
+                  .map((c) => (
                     <li key={c.id}>
                       <LocalizedClientLink
-                        className="hover:text-ui-fg-base"
-                        href={`/collections/${c.handle}`}
+                        href={`/categories/${c.handle}`}
+                        className={linkClass}
+                        data-testid="category-link"
                       >
-                        {c.title}
+                        {c.name}
                       </LocalizedClientLink>
                     </li>
                   ))}
-                </ul>
-              </div>
+              </ul>
+            ) : (
+              <p className="mt-4 text-small-regular text-sware-subtle">
+                Browse categories in the store.
+              </p>
             )}
-            <div className="flex flex-col gap-y-2">
-              <span className="txt-small-plus txt-ui-fg-base">
-                Customer service
-              </span>
-              <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/shipping"
-                  >
-                    Shipping information
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/returns"
-                  >
-                    Return policy
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/terms"
-                  >
-                    Terms of service
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/privacy"
-                  >
-                    Privacy policy
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/contact"
-                  >
-                    Contact
-                  </LocalizedClientLink>
-                </li>
-                <li>
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base"
-                    href="/search"
-                  >
-                    Search
-                  </LocalizedClientLink>
-                </li>
+          </div>
+
+          <div className="col-span-1 small:col-span-2 py-10 small:py-14 px-4 small:px-6 small:border-r border-sware-border">
+            <span className={headingClass}>Collections</span>
+            {collections && collections.length > 0 ? (
+              <ul className="mt-4 flex flex-col gap-2">
+                {collections.slice(0, 6).map((c) => (
+                  <li key={c.id}>
+                    <LocalizedClientLink
+                      href={`/collections/${c.handle}`}
+                      className={clx(linkClass)}
+                    >
+                      {c.title}
+                    </LocalizedClientLink>
+                  </li>
+                ))}
               </ul>
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <span className="txt-small-plus txt-ui-fg-base">Medusa</span>
-              <ul className="grid grid-cols-1 gap-y-2 text-ui-fg-subtle txt-small">
-                <li>
-                  <a
-                    href="https://github.com/medusajs"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    GitHub
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://docs.medusajs.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    Documentation
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://github.com/medusajs/dtc-starter"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-ui-fg-base"
-                  >
-                    Source code
-                  </a>
-                </li>
-              </ul>
-            </div>
+            ) : (
+              <p className="mt-4 text-small-regular text-sware-subtle">
+                Browse collections in the store.
+              </p>
+            )}
+          </div>
+
+          <div className="col-span-2 small:col-span-2 py-10 small:py-14 small:px-6">
+            <span className={headingClass}>Support</span>
+            <ul className="mt-4 flex flex-col gap-2">
+              <li>
+                <LocalizedClientLink href="/shipping" className={linkClass}>
+                  Shipping information
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/returns" className={linkClass}>
+                  Return policy
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/terms" className={linkClass}>
+                  Terms of service
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/privacy" className={linkClass}>
+                  Privacy policy
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink href="/contact" className={linkClass}>
+                  Contact
+                </LocalizedClientLink>
+              </li>
+            </ul>
           </div>
         </div>
-        <div className="flex w-full mb-16 justify-between text-ui-fg-muted">
-          <Text className="txt-compact-small">
-            © {new Date().getFullYear()} Medusa Store. All rights reserved.
-          </Text>
-          <MedusaCTA />
+
+        <div className="flex flex-col xsmall:flex-row gap-2 xsmall:items-center justify-between py-5 font-mono text-[10px] uppercase tracking-[0.16em] text-sware-subtle">
+          <span>© {new Date().getFullYear()} SWare. All rights reserved.</span>
+          <span>SWare storefront</span>
         </div>
       </div>
     </footer>
-  );
+  )
 }

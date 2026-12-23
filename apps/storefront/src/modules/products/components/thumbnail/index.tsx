@@ -1,4 +1,4 @@
-import { Container, clx } from "@modules/common/components/ui"
+import { clx } from "@modules/common/components/ui"
 import Image from "next/image"
 import React from "react"
 
@@ -18,7 +18,7 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   thumbnail,
   images,
   size = "small",
-  isFeatured,
+  isFeatured: _isFeatured,
   className,
   alt = "",
   "data-testid": dataTestid,
@@ -26,24 +26,21 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   const initialImage = thumbnail || images?.[0]?.url
 
   return (
-    <Container
+    <div
       className={clx(
-        "relative w-full overflow-hidden p-4 bg-ui-bg-subtle shadow-elevation-card-rest rounded-large group-hover:shadow-elevation-card-hover transition-shadow ease-in-out duration-150",
+        "relative w-full aspect-square overflow-hidden bg-sware-surface border border-sware-border rounded-none transition-colors duration-150 group-hover:border-sware-brand",
         className,
         {
-          "aspect-[11/14]": isFeatured,
-          "aspect-[9/16]": !isFeatured && size !== "square",
-          "aspect-[1/1]": size === "square",
           "w-[180px]": size === "small",
           "w-[290px]": size === "medium",
           "w-[440px]": size === "large",
-          "w-full": size === "full",
+          "w-full": size === "full" || size === "square",
         }
       )}
       data-testid={dataTestid}
     >
       <ImageOrPlaceholder image={initialImage} size={size} alt={alt} />
-    </Container>
+    </div>
   )
 }
 
@@ -56,14 +53,14 @@ const ImageOrPlaceholder = ({
     <Image
       src={image}
       alt={alt ?? ""}
-      className="absolute inset-0 object-cover object-center"
+      className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.02]"
       draggable={false}
-      quality={50}
-      sizes="(max-width: 576px) 280px, (max-width: 768px) 360px, (max-width: 992px) 480px, 800px"
+      quality={70}
+      sizes="(max-width: 576px) 50vw, (max-width: 768px) 33vw, 400px"
       fill
     />
   ) : (
-    <div className="w-full h-full absolute inset-0 flex items-center justify-center">
+    <div className="absolute inset-0 flex h-full w-full items-center justify-center text-sware-subtle">
       <PlaceholderImage size={size === "small" ? 16 : 24} />
     </div>
   )

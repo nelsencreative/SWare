@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import Breadcrumbs from "@modules/common/components/breadcrumbs"
 import ProductPreview from "@modules/products/components/product-preview"
 import SearchForm from "@modules/search/components/search-form"
 
@@ -41,32 +42,43 @@ export default async function SearchPage(props: Props) {
     : { response: { products: [], count: 0 } }
 
   return (
-    <div className="content-container py-6" data-testid="search-container">
-      <h1 className="text-2xl-semi mb-6">
-        {query ? `Search results for "${query}"` : "Search"}
-      </h1>
-      <SearchForm countryCode={countryCode} defaultValue={query} className="mb-8 max-w-xl" />
+    <div className="content-container py-8 small:py-10" data-testid="search-container">
+      <Breadcrumbs
+        items={[{ label: "Home", href: "/" }, { label: "Search" }]}
+        className="mb-6"
+      />
+      <header className="border-b border-sware-border pb-6 mb-8">
+        <span className="eyebrow">Search</span>
+        <h1 className="mt-2 text-4xl small:text-5xl font-semibold uppercase tracking-[-0.04em] text-sware-fg">
+          {query ? `Results for “${query}”` : "Search the catalogue"}
+        </h1>
+      </header>
+      <SearchForm
+        countryCode={countryCode}
+        defaultValue={query}
+        className="mb-8 max-w-xl"
+      />
       {query && (
-        <p className="text-small-regular text-ui-fg-subtle mb-6">
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-sware-muted mb-4">
           {response.count} {response.count === 1 ? "product" : "products"} found
         </p>
       )}
       {query && response.products.length === 0 ? (
-        <p className="text-ui-fg-subtle">
-          No products match your search. Try a different keyword.
-        </p>
-      ) : (
-        <ul
-          className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
-          data-testid="search-results"
-        >
+        <div className="border border-sware-border p-8 max-w-xl">
+          <p className="text-sware-fg">No products match your search.</p>
+          <p className="mt-2 text-small-regular text-sware-muted">
+            Try a different keyword or browse the full catalogue.
+          </p>
+        </div>
+      ) : response.products.length > 0 ? (
+        <ul className="product-grid" data-testid="search-results">
           {response.products.map((product) => (
             <li key={product.id}>
               <ProductPreview product={product} region={region} />
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
     </div>
   )
 }

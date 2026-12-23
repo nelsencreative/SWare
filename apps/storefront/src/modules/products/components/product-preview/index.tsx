@@ -1,51 +1,49 @@
-import { Text } from "@modules/common/components/ui"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { Text } from "@modules/common/components/ui"
+import ProductCard from "../product-card"
 import Thumbnail from "../thumbnail"
 import PreviewPrice from "./price"
 
 export default async function ProductPreview({
   product,
-  isFeatured,
   region: _region,
 }: {
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
   region: HttpTypes.StoreRegion
 }) {
-  // const pricedProduct = await listProducts({
-  //   regionId: region.id,
-  //   queryParams: { id: [product.id!] },
-  // }).then(({ response }) => response.products[0])
-
-  // if (!pricedProduct) {
-  //   return null
-  // }
-
   const { cheapestPrice } = getProductPrice({
     product,
   })
 
   return (
-    <LocalizedClientLink href={`/products/${product.handle}`} className="group">
-      <div data-testid="product-wrapper">
+    <ProductCard
+      href={`/products/${product.handle}`}
+      title={product.title ?? ""}
+      media={
         <Thumbnail
           thumbnail={product.thumbnail}
           images={product.images}
           alt={product.title}
           size="full"
-          isFeatured={isFeatured}
         />
-        <div className="flex txt-compact-medium mt-4 justify-between">
-          <Text className="text-ui-fg-subtle" data-testid="product-title">
-            {product.title}
+      }
+      badge={
+        cheapestPrice?.price_type === "sale" ? (
+          <span className="bg-sware-brand px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-white">
+            Sale
+          </span>
+        ) : undefined
+      }
+      price={
+        <>
+          {cheapestPrice && <PreviewPrice price={cheapestPrice} />}
+          <Text as="span" className="sr-only">
+            View product
           </Text>
-          <div className="flex items-center gap-x-2">
-            {cheapestPrice && <PreviewPrice price={cheapestPrice} />}
-          </div>
-        </div>
-      </div>
-    </LocalizedClientLink>
+        </>
+      }
+    />
   )
 }

@@ -15,6 +15,7 @@ node_modules
 
 # Testing
 coverage
+changelogs
 
 # Next.js
 **/.next/

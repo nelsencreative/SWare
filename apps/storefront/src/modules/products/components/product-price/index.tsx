@@ -18,17 +18,21 @@ export default function ProductPrice({
   const selectedPrice = variant ? variantPrice : cheapestPrice
 
   if (!selectedPrice) {
-    return <div className="block w-32 h-9 bg-gray-100 animate-pulse" />
+    return <div className="block w-32 h-9 bg-sware-surface animate-pulse" />
   }
 
   return (
-    <div className="flex flex-col text-ui-fg-base">
+    <div className="flex flex-col text-sware-fg">
       <span
-        className={clx("text-xl-semi", {
-          "text-ui-fg-interactive": selectedPrice.price_type === "sale",
+        className={clx("text-2xl font-semibold tracking-tight", {
+          "text-sware-brand": selectedPrice.price_type === "sale",
         })}
       >
-        {!variant && "From "}
+        {!variant && (
+          <span className="text-small-regular font-normal uppercase tracking-[0.14em] text-sware-muted mr-1">
+            From
+          </span>
+        )}
         <span
           data-testid="product-price"
           data-value={selectedPrice.calculated_price_number}
@@ -37,21 +41,14 @@ export default function ProductPrice({
         </span>
       </span>
       {selectedPrice.price_type === "sale" && (
-        <>
-          <p>
-            <span className="text-ui-fg-subtle">Original: </span>
-            <span
-              className="line-through"
-              data-testid="original-product-price"
-              data-value={selectedPrice.original_price_number}
-            >
-              {selectedPrice.original_price}
-            </span>
-          </p>
-          <span className="text-ui-fg-interactive">
+        <div className="flex items-center gap-2 text-small-regular mt-1">
+          <span className="text-sware-subtle line-through" data-testid="original-product-price" data-value={selectedPrice.original_price_number}>
+            {selectedPrice.original_price}
+          </span>
+          <span className="text-sware-brand font-mono text-[10px] uppercase tracking-[0.12em]">
             -{selectedPrice.percentage_diff}%
           </span>
-        </>
+        </div>
       )}
     </div>
   )

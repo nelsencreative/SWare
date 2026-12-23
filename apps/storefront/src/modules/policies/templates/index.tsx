@@ -11,16 +11,21 @@ export const PolicyPage = ({
   title: string
   children: React.ReactNode
 }) => (
-  <div className="content-container py-12 max-w-3xl" data-testid="policy-page">
-    <h1 className="text-2xl-semi mb-8">{title}</h1>
-    <div className="flex flex-col gap-6 text-base-regular text-ui-fg-base">
+  <div className="content-container py-10 small:py-14" data-testid="policy-page">
+    <header className="border-b border-sware-border pb-6 mb-8">
+      <span className="eyebrow">Store policy</span>
+      <h1 className="mt-2 text-4xl small:text-5xl font-semibold uppercase tracking-[-0.04em] text-sware-fg">
+        {title}
+      </h1>
+    </header>
+    <div className="flex flex-col gap-6 text-base-regular text-sware-fg max-w-3xl">
       {children}
     </div>
   </div>
 )
 
 export const PoliciesUnavailable = () => (
-  <p className="text-ui-fg-subtle">
+  <p className="text-sware-muted">
     Policy details for this region haven&apos;t been published yet.
   </p>
 )
@@ -32,19 +37,28 @@ export const ShippingSummary = ({
   policies: StorePolicies
   currencyCode: string
 }) => (
-  <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-    <dt className="text-ui-fg-subtle">Shipping rate</dt>
+  <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 border border-sware-border p-5">
+    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-sware-muted self-center">
+      Shipping rate
+    </dt>
     <dd>{formatShippingRate(policies.shippingRate, currencyCode)}</dd>
-    <dt className="text-ui-fg-subtle">Processing time</dt>
+    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-sware-muted self-center">
+      Processing time
+    </dt>
     <dd>{formatDayRange(policies.handlingDays)} business days</dd>
-    <dt className="text-ui-fg-subtle">Delivery time</dt>
+    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-sware-muted self-center">
+      Delivery time
+    </dt>
     <dd>{formatDayRange(policies.transitDays)} business days after dispatch</dd>
   </dl>
 )
 
 export const PlaceholderNotice = () => (
-  <p className="text-ui-fg-subtle" data-testid="policy-placeholder">
-    This is placeholder content from the Medusa starter. Replace it with your
-    store&apos;s own text before launch.
+  <p
+    className="border-l-2 border-sware-brand bg-sware-surface p-4 text-small-regular text-sware-muted"
+    data-testid="policy-placeholder"
+  >
+    This page currently shows placeholder copy and has not been replaced with
+    final store text yet.
   </p>
 )

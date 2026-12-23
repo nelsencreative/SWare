@@ -14,7 +14,13 @@ import OptionRefinements from "./option-refinements"
 import PriceRange from "./price-range"
 import RefinementGroup from "./refinement-group"
 
-const SortProducts = ({ currencyCode }: { currencyCode: string }) => {
+const SortProducts = ({
+  currencyCode,
+  padded,
+}: {
+  currencyCode: string
+  padded?: boolean
+}) => {
   const items = getSortOptions(currencyCode)
   const { currentRefinement, refine } = useSortBy({ items })
 
@@ -24,6 +30,7 @@ const SortProducts = ({ currencyCode }: { currencyCode: string }) => {
       items={items}
       value={currentRefinement}
       handleChange={refine}
+      padded={padded}
       data-testid="sort-by-container"
     />
   )
@@ -31,14 +38,17 @@ const SortProducts = ({ currencyCode }: { currencyCode: string }) => {
 
 const StoreRefinements = ({ currencyCode }: { currencyCode: string }) => {
   return (
-    <div className="flex flex-col gap-12 py-4 mb-8 small:px-0 pl-6 small:w-[250px] small:shrink-0 small:ml-[1.675rem]">
-      <SortProducts currencyCode={currencyCode} />
-      <CurrentRefinements currencyCode={currencyCode} />
-      <OptionRefinements />
-      <PriceRange currencyCode={currencyCode} />
-      <OnSaleToggle currencyCode={currencyCode} />
-      <RefinementGroup attribute={CATEGORY_ATTRIBUTE} title="Category" />
-      <RefinementGroup attribute={LABELS_ATTRIBUTE} title="Labels" />
+    <div
+      className="flex flex-col gap-7 py-1 -mx-5 small:mx-0"
+      data-testid="store-refinements"
+    >
+      <SortProducts currencyCode={currencyCode} padded />
+      <CurrentRefinements currencyCode={currencyCode} padded />
+      <OptionRefinements padded />
+      <PriceRange currencyCode={currencyCode} padded />
+      <OnSaleToggle currencyCode={currencyCode} padded />
+      <RefinementGroup attribute={CATEGORY_ATTRIBUTE} title="Category" padded />
+      <RefinementGroup attribute={LABELS_ATTRIBUTE} title="Labels" padded />
     </div>
   )
 }

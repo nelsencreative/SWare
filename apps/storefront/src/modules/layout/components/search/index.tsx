@@ -49,8 +49,8 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
 
   return (
     <>
-      <div className="flex items-center gap-x-3 border-b border-ui-border-base px-4">
-        <MagnifyingGlass className="shrink-0 text-ui-fg-muted" />
+      <div className="flex items-center gap-x-3 border-b border-sware-border px-4">
+        <MagnifyingGlass className="shrink-0 text-sware-muted" />
         <input
           type="search"
           value={inputValue}
@@ -61,22 +61,22 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
           placeholder="Search products"
           aria-label="Search products"
           autoFocus
-          className="txt-medium w-full bg-transparent py-4 text-ui-fg-base outline-none placeholder:text-ui-fg-muted"
+          className="txt-medium w-full bg-transparent py-4 text-sware-fg outline-none placeholder:text-sware-subtle"
           data-testid="search-input"
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto scrollbar-hidden">
         {!hasInput ? (
           <Text
-            className="px-4 py-6 text-center text-ui-fg-muted"
+            className="px-4 py-6 text-center text-sware-muted"
             data-testid="search-empty"
           >
             Start typing to search for products.
           </Text>
         ) : status === "error" ? (
           <Text
-            className="px-4 py-6 text-center text-ui-fg-error"
+            className="px-4 py-6 text-center text-red-500"
             data-testid="search-error"
           >
             Couldn&apos;t search products
@@ -84,7 +84,7 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
           </Text>
         ) : !isSettled ? (
           <Text
-            className="px-4 py-6 text-center text-ui-fg-muted"
+            className="px-4 py-6 text-center text-sware-muted"
             data-testid="search-loading"
           >
             Searching&hellip;
@@ -97,14 +97,14 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
           </ul>
         ) : isPending || !query.trim() ? (
           <Text
-            className="px-4 py-6 text-center text-ui-fg-muted"
+            className="px-4 py-6 text-center text-sware-muted"
             data-testid="search-loading"
           >
             Searching&hellip;
           </Text>
         ) : (
           <Text
-            className="px-4 py-6 text-center text-ui-fg-subtle"
+            className="px-4 py-6 text-center text-sware-subtle"
             data-testid="search-no-results"
           >
             No products found for &quot;{query}&quot;
@@ -129,10 +129,13 @@ const Search = () => {
           open()
         }}
         aria-label="Search products"
-        className="flex items-center hover:text-ui-fg-base"
+        className="flex h-full items-center justify-center gap-2 whitespace-nowrap text-sware-muted hover:text-sware-brand transition-colors"
         data-testid="nav-search-button"
       >
         <MagnifyingGlass />
+        <span className="hidden medium:inline font-mono text-[11px] uppercase tracking-[0.16em]">
+          Search
+        </span>
       </Link>
 
       <SearchDrawer isOpen={isOpen} close={close}>

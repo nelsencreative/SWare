@@ -1,5 +1,5 @@
-import { EllipseMiniSolid } from "@medusajs/icons"
-import { Label, RadioGroup, Text, clx } from "@modules/common/components/ui"
+import { clx } from "@modules/common/components/ui"
+
 type FilterRadioGroupProps = {
   title: string
   items: {
@@ -8,6 +8,7 @@ type FilterRadioGroupProps = {
   }[]
   value: string
   handleChange: (value: string) => void
+  padded?: boolean
   "data-testid"?: string
 }
 
@@ -16,43 +17,59 @@ const FilterRadioGroup = ({
   items,
   value,
   handleChange,
+  padded,
   "data-testid": dataTestId,
 }: FilterRadioGroupProps) => {
   return (
-    <div className="flex gap-x-3 flex-col gap-y-3">
-      <Text className="txt-compact-small-plus text-ui-fg-muted">{title}</Text>
-      <RadioGroup data-testid={dataTestId}>
-        {items?.map((i) => (
-          <div
-            key={i.value}
-            className={clx("flex items-center", {
-              "ml-[-23px]": i.value === value,
-            })}
-          >
-            {i.value === value && <EllipseMiniSolid className="mr-2" />}
-            <RadioGroup.Item
-              checked={i.value === value}
-              onChange={() => handleChange(i.value)}
-              className="hidden peer"
-              id={i.value}
-              value={i.value}
-            />
-            <Label
-              htmlFor={i.value}
+    <div className="flex flex-col gap-y-3">
+      <span className={clx("filter-label", padded && "px-5 small:px-0")}>
+        {title}
+      </span>
+      <div
+        className="flex flex-col"
+        role="radiogroup"
+        aria-label={title}
+        data-testid={dataTestId}
+      >
+        {items?.map((i) => {
+          const active = i.value === value
+          return (
+            <label
+              key={i.value}
+              htmlFor={`sort-${i.value}`}
               className={clx(
-                "!txt-compact-small !transform-none text-ui-fg-subtle hover:cursor-pointer",
-                {
-                  "text-ui-fg-base": i.value === value,
-                }
+                "flex items-center gap-2 py-2 cursor-pointer text-small-regular border-b border-sware-border transition-colors",
+                padded && "px-5 small:px-0",
+                active
+                  ? "text-sware-brand"
+                  : "text-sware-muted hover:text-sware-fg"
               )}
               data-testid="radio-label"
-              data-active={i.value === value}
+              data-active={active}
             >
-              {i.label}
-            </Label>
-          </div>
-        ))}
-      </RadioGroup>
+              <input
+                type="radio"
+                id={`sort-${i.value}`}
+                name="sort"
+                value={i.value}
+                checked={active}
+                onChange={() => handleChange(i.value)}
+                className="peer sr-only"
+              />
+              <span
+                className={clx(
+                  "inline-block h-2.5 w-2.5 border shrink-0",
+                  active
+                    ? "bg-sware-brand border-sware-brand"
+                    : "border-sware-border"
+                )}
+                aria-hidden="true"
+              />
+              <span>{i.label}</span>
+            </label>
+          )
+        })}
+      </div>
     </div>
   )
 }

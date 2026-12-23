@@ -3,18 +3,17 @@ import SkeletonProductPreview from "@modules/skeletons/components/skeleton-produ
 
 const SkeletonRelatedProducts = () => {
   return (
-    <div className="product-page-constraint">
-      <div className="flex flex-col gap-8 items-center text-center mb-8">
-        <div className="w-20 h-6 animate-pulse bg-gray-100"></div>
-        <div className="flex flex-col gap-4 items-center text-center mb-16">
-          <div className="w-96 h-10 animate-pulse bg-gray-100"></div>
-          <div className="w-48 h-10 animate-pulse bg-gray-100"></div>
-        </div>
+    <div className="content-container py-10 small:py-14">
+      <div className="flex flex-col gap-3 mb-6">
+        <div className="w-20 h-3 animate-pulse bg-sware-surface" />
+        <div className="w-64 h-8 animate-pulse bg-sware-surface" />
       </div>
-      <ul className="grid grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8 flex-1">
-        {repeat(3).map((index) => (
+      <ul className="product-grid">
+        {repeat(4).map((index) => (
           <li key={index}>
-            <SkeletonProductPreview />
+            <div className="p-3 xsmall:p-4">
+              <SkeletonProductPreview />
+            </div>
           </li>
         ))}
       </ul>

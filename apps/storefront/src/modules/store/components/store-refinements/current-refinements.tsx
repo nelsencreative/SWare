@@ -65,7 +65,13 @@ function refinementLabel(refinement: Refinement, currencyCode: string) {
  * them. The free-text query is excluded by the connector's own defaults, so
  * only what the sidebar controls shows up here.
  */
-const CurrentRefinements = ({ currencyCode }: { currencyCode: string }) => {
+const CurrentRefinements = ({
+  currencyCode,
+  padded,
+}: {
+  currencyCode: string
+  padded?: boolean
+}) => {
   const { items, refine } = useCurrentRefinements()
   const { canRefine: canClearAll, refine: clearAll } = useClearRefinements()
 
@@ -77,14 +83,18 @@ const CurrentRefinements = ({ currencyCode }: { currencyCode: string }) => {
 
   return (
     <div className="flex flex-col gap-y-3" data-testid="current-refinements">
-      <div className="flex items-center justify-between gap-x-2 pr-6">
-        <span className="txt-compact-small-plus text-ui-fg-subtle">
+      <div
+        className={`flex items-center justify-between gap-x-2 border-b border-sware-border pb-2 ${
+          padded ? "px-5 small:px-0" : ""
+        }`}
+      >
+        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-sware-muted">
           Applied filters
         </span>
         {canClearAll && (
           <button
             onClick={clearAll}
-            className="txt-compact-small-plus text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
+            className="font-mono text-[10px] uppercase tracking-[0.14em] text-sware-brand hover:text-sware-brand-hover"
             data-testid="clear-refinements"
           >
             Clear all
@@ -92,7 +102,7 @@ const CurrentRefinements = ({ currencyCode }: { currencyCode: string }) => {
         )}
       </div>
 
-      <ul className="flex flex-wrap gap-2 pr-6">
+      <ul className={`flex flex-wrap gap-2 ${padded ? "px-5 small:px-0" : ""}`}>
         {refinements.map((refinement) => {
           const label = refinementLabel(refinement, currencyCode)
 
@@ -105,7 +115,7 @@ const CurrentRefinements = ({ currencyCode }: { currencyCode: string }) => {
               <button
                 onClick={() => refine(refinement)}
                 aria-label={`Remove filter ${label}`}
-                className="border-ui-border-interactive text-ui-fg-base border text-small-regular h-8 rounded-rounded px-3 flex items-center gap-x-1.5 transition-colors duration-150 hover:bg-ui-bg-base-hover"
+                className="border-sware-brand text-sware-fg border bg-sware-bg text-small-regular h-8 rounded-none px-3 flex items-center gap-x-1.5 transition-colors duration-150 hover:bg-sware-surface"
                 data-testid="remove-refinement"
               >
                 {label}

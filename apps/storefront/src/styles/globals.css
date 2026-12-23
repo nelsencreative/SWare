@@ -2,28 +2,120 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-@layer utilities {
-  /* Chrome, Safari and Opera */
-  .no-scrollbar::-webkit-scrollbar {
+/* SWare semantic tokens. These override the Medusa UI preset variables so
+   every `ui-*` utility and the SWare utilities share one palette. */
+:root {
+  --brand: #ff5a02;
+  --brand-hover: #e04e00;
+  --background: #ffffff;
+  --foreground: #0c0c0c;
+  --surface: #f4f4f4;
+  --surface-raised: #ffffff;
+  --surface-strong: #050505;
+  --border: rgba(12, 12, 12, 0.2);
+  --muted: #686868;
+  --subtle: #929292;
+  --on-brand: #ffffff;
+  --hatch-bg: #f4f4f4;
+  --hatch-line: rgba(12, 12, 12, 0.1);
+
+  --bg-base: #ffffff;
+  --bg-base-hover: #f4f4f4;
+  --bg-subtle: #f4f4f4;
+  --bg-subtle-hover: #eaeaea;
+  --bg-field: #ffffff;
+  --bg-field-hover: #f4f4f4;
+  --bg-component: #f4f4f4;
+  --bg-component-hover: #eaeaea;
+  --bg-interactive: #ff5a02;
+  --bg-overlay: rgba(12, 12, 12, 0.45);
+  --fg-base: #0c0c0c;
+  --fg-subtle: #686868;
+  --fg-muted: #929292;
+  --fg-interactive: #ff5a02;
+  --fg-interactive-hover: #e04e00;
+  --fg-on-color: #ffffff;
+  --fg-disabled: #929292;
+  --fg-error: #c81e1e;
+  --border-base: rgba(12, 12, 12, 0.2);
+  --border-strong: rgba(12, 12, 12, 0.45);
+  --border-interactive: #ff5a02;
+  --button-neutral: #0c0c0c;
+  --button-neutral-hover: #171717;
+  --button-neutral-pressed: #050505;
+}
+
+.dark {
+  --brand: #ff5a02;
+  --brand-hover: #ff7433;
+  --background: #0c0c0c;
+  --foreground: #ffffff;
+  --surface: #171717;
+  --surface-raised: #111111;
+  --surface-strong: #050505;
+  --border: rgba(255, 255, 255, 0.16);
+  --muted: #a0a0a0;
+  --subtle: #707070;
+  --on-brand: #ffffff;
+  --hatch-bg: #0c0c0c;
+  --hatch-line: rgba(255, 255, 255, 0.09);
+
+  --bg-base: #0c0c0c;
+  --bg-base-hover: #171717;
+  --bg-subtle: #171717;
+  --bg-subtle-hover: #222222;
+  --bg-field: #171717;
+  --bg-field-hover: #222222;
+  --bg-component: #171717;
+  --bg-component-hover: #222222;
+  --bg-interactive: #ff5a02;
+  --bg-overlay: rgba(0, 0, 0, 0.7);
+  --fg-base: #ffffff;
+  --fg-subtle: #a0a0a0;
+  --fg-muted: #707070;
+  --fg-interactive: #ff5a02;
+  --fg-interactive-hover: #ff7433;
+  --fg-on-color: #ffffff;
+  --fg-disabled: #707070;
+  --fg-error: #ff6b6b;
+  --border-base: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.4);
+  --border-interactive: #ff5a02;
+  --button-neutral: #ff5a02;
+  --button-neutral-hover: #ff7433;
+  --button-neutral-pressed: #e04e00;
+}
+
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html::-webkit-scrollbar {
     display: none;
   }
 
-  .no-scrollbar::-webkit-scrollbar-track {
-    background-color: transparent;
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Ubuntu, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
 
-  .no-scrollbar {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+  ::selection {
+    background: var(--brand);
+    color: var(--on-brand);
   }
 
-  input:focus ~ label,
-  input:not(:placeholder-shown) ~ label {
-    @apply -translate-y-2 text-xsmall-regular;
-  }
-
-  input:focus ~ label {
-    @apply left-0;
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
   }
 
   input:-webkit-autofill,
@@ -35,10 +127,43 @@
   select:-webkit-autofill,
   select:-webkit-autofill:hover,
   select:-webkit-autofill:focus {
-    border: 1px solid #212121;
-    -webkit-text-fill-color: #212121;
-    -webkit-box-shadow: 0 0 0px 1000px #fff inset;
+    border: 1px solid var(--border);
+    -webkit-text-fill-color: var(--foreground);
+    -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
     transition: background-color 5000s ease-in-out 0s;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hidden {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  input:focus ~ label,
+  input:not(:placeholder-shown) ~ label {
+    @apply -translate-y-2 text-xsmall-regular;
+  }
+
+  input:focus ~ label {
+    @apply left-0;
   }
 
   input[type="search"]::-webkit-search-decoration,
@@ -51,11 +176,56 @@
 
 @layer components {
   .content-container {
-    @apply max-w-[1440px] w-full mx-auto px-6;
+    @apply max-w-[1440px] w-full mx-auto px-4 xsmall:px-6;
   }
 
   .contrast-btn {
-    @apply px-4 py-2 border border-black rounded-full hover:bg-black hover:text-white transition-colors duration-200 ease-in;
+    @apply px-4 py-2 border border-sware-fg bg-transparent hover:bg-sware-brand hover:border-sware-brand hover:text-white transition-colors duration-200 ease-in;
+  }
+
+  .eyebrow {
+    @apply font-mono text-[10px] uppercase tracking-[0.2em] text-sware-muted;
+  }
+
+  .filter-label {
+    @apply block border-b border-sware-border pb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-sware-muted;
+  }
+
+  .sware-hatch {
+    background-color: var(--hatch-bg);
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent 0,
+      transparent 11px,
+      var(--hatch-line) 11px,
+      var(--hatch-line) 12px
+    );
+  }
+
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    width: 100%;
+  }
+
+  .product-grid > li {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .product-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .product-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 
   .text-xsmall-regular {
@@ -108,5 +278,16 @@
 
   .text-3xl-semi {
     @apply text-[32px] leading-[44px] font-semibold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -9,7 +9,13 @@ import { priceAttribute } from "@lib/search-client"
  * region's currency. Hides itself when nothing is discounted, which is the
  * case until a price list applies to some product.
  */
-const OnSaleToggle = ({ currencyCode }: { currencyCode: string }) => {
+const OnSaleToggle = ({
+  currencyCode,
+  padded,
+}: {
+  currencyCode: string
+  padded?: boolean
+}) => {
   const { value, refine, canRefine } = useToggleRefinement({
     attribute: priceAttribute("on_sale", currencyCode),
     on: true,
@@ -20,19 +26,23 @@ const OnSaleToggle = ({ currencyCode }: { currencyCode: string }) => {
   }
 
   return (
-    <label className="flex cursor-pointer items-center gap-x-2">
+    <label
+      className={`flex cursor-pointer items-center gap-x-2 ${
+        padded ? "px-5 small:px-0" : ""
+      }`}
+    >
       <input
         type="checkbox"
         checked={value.isRefined}
         onChange={() => refine(value)}
-        className="shrink-0 accent-ui-fg-interactive"
+        className="shrink-0 accent-sware-brand"
         data-testid="on-sale-toggle"
       />
-      <span className="txt-compact-small-plus text-ui-fg-subtle">
+      <span className="text-small-regular text-sware-fg">
         On sale only
       </span>
       {typeof value.count === "number" && (
-        <span className="text-small-regular text-ui-fg-muted">
+        <span className="text-small-regular text-sware-subtle">
           ({value.count})
         </span>
       )}

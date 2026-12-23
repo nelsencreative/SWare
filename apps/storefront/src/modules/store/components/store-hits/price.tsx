@@ -2,7 +2,7 @@
 
 import { indexedCurrency, priceAttribute } from "@lib/search-client"
 import { convertToLocale } from "@lib/util/money"
-import { Text, clx } from "@modules/common/components/ui"
+import { clx } from "@modules/common/components/ui"
 
 /** The per-currency price fields a hit may carry, e.g. `min_price_eur`. */
 export type HitPricing = Record<string, unknown>
@@ -34,24 +34,25 @@ const HitPrice = ({ hit, currencyCode }: HitPriceProps) => {
   const isRange = max > min_price
 
   return (
-    <div className="flex items-center gap-x-2" data-testid="product-price">
+    <span className="flex flex-wrap items-baseline gap-x-2" data-testid="product-price">
       {!isRange && on_sale && original_price !== null && (
-        <Text
-          className="line-through text-ui-fg-muted"
+        <span
+          className="text-sware-subtle line-through"
           data-testid="original-price"
         >
           {format(original_price)}
-        </Text>
+        </span>
       )}
-      <Text
-        className={clx("text-ui-fg-muted", {
-          "text-ui-tag-red-text": on_sale,
+      <span
+        className={clx("font-medium", {
+          "text-sware-brand": on_sale,
+          "text-sware-fg": !on_sale,
         })}
         data-testid="price"
       >
         {isRange ? `${format(min_price)} - ${format(max)}` : format(min_price)}
-      </Text>
-    </div>
+      </span>
+    </span>
   )
 }
 

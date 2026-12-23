@@ -5,7 +5,7 @@ import { useIntersection } from "@lib/hooks/use-in-view"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
-import { Button } from "@modules/common/components/ui"
+import { Button, clx } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
@@ -161,7 +161,7 @@ export default function ProductActions({
               <div className="flex flex-col gap-y-4">
                 {(product.options || []).map((option) => {
                   return (
-                    <div key={option.id}>
+                    <div key={option.id} className="small:pl-10">
                       <OptionSelect
                         option={option}
                         current={options[option.id]}
@@ -179,37 +179,48 @@ export default function ProductActions({
             )}
           </div>
 
-          <ProductPrice product={product} variant={selectedVariant} />
+          <div className="small:pl-10">
+            <ProductPrice product={product} variant={selectedVariant} />
+          </div>
 
           {selectedVariant && isValidVariant && (
             <p
-              className="text-small-regular text-ui-fg-subtle"
+              className="flex items-center gap-2 small:pl-10 font-mono text-[10px] uppercase tracking-[0.16em] text-sware-muted"
               data-testid="product-availability"
             >
+              <span
+                className={clx(
+                  "inline-block h-2 w-2",
+                  inStock ? "bg-sware-brand" : "bg-sware-subtle"
+                )}
+                aria-hidden="true"
+              />
               {inStock ? "In stock" : "Out of stock"}
             </p>
           )}
 
-          <Button
-            type="submit"
-            disabled={
-              !inStock ||
-              !selectedVariant ||
-              !!disabled ||
-              isAdding ||
-              !isValidVariant
-            }
-            variant="primary"
-            className="w-full h-10"
-            isLoading={isAdding}
-            data-testid="add-product-button"
-          >
-            {!selectedVariant
-              ? "Select variant"
-              : !inStock || !isValidVariant
-              ? "Out of stock"
-              : "Add to cart"}
-          </Button>
+          <div className="small:pl-10">
+            <Button
+              type="submit"
+              disabled={
+                !inStock ||
+                !selectedVariant ||
+                !!disabled ||
+                isAdding ||
+                !isValidVariant
+              }
+              variant="primary"
+              className="w-full h-12"
+              isLoading={isAdding}
+              data-testid="add-product-button"
+            >
+              {!selectedVariant
+                ? "Select variant"
+                : !inStock || !isValidVariant
+                ? "Out of stock"
+                : "Add to cart"}
+            </Button>
+          </div>
         </form>
         <MobileActions
           product={product}

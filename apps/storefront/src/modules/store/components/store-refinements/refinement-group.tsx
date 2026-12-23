@@ -8,7 +8,11 @@ type RefinementGroupProps = {
   title: string
 }
 
-const RefinementGroup = ({ attribute, title }: RefinementGroupProps) => {
+const RefinementGroup = ({
+  attribute,
+  title,
+  padded,
+}: RefinementGroupProps & { padded?: boolean }) => {
   const { items, refine } = useRefinementList({
     attribute,
     limit: 20,
@@ -21,29 +25,37 @@ const RefinementGroup = ({ attribute, title }: RefinementGroupProps) => {
 
   return (
     <div className="flex flex-col gap-y-3">
-      <span className="txt-compact-small-plus text-ui-fg-subtle">
+      <span className={clsx("filter-label", padded && "px-5 small:px-0")}>
         {title}
       </span>
-      <ul className="flex flex-col gap-y-2 pr-6">
+      <ul className="flex flex-col">
         {items.map((item) => (
-          <li key={item.value}>
-            <label className="flex cursor-pointer items-start gap-x-2">
+          <li key={item.value} className="border-b border-sware-border last:border-b-0">
+            <label
+              className={clsx(
+                "flex cursor-pointer items-start gap-x-2 py-2",
+                padded && "px-5 small:px-0"
+              )}
+            >
               <input
                 type="checkbox"
                 checked={item.isRefined}
                 onChange={() => refine(item.value)}
-                className="mt-1 shrink-0 accent-ui-fg-interactive"
+                className="mt-1 shrink-0 accent-sware-brand"
                 data-testid={`refinement-${attribute}`}
               />
               <span
-                className={clsx("text-small-regular min-w-0 break-words", {
-                  "text-ui-fg-base": item.isRefined,
-                  "text-ui-fg-subtle": !item.isRefined,
-                })}
+                className={clsx(
+                  "text-small-regular min-w-0 flex-1 break-words",
+                  {
+                    "text-sware-brand": item.isRefined,
+                    "text-sware-muted": !item.isRefined,
+                  }
+                )}
               >
                 {item.label}
               </span>
-              <span className="text-small-regular shrink-0 text-ui-fg-muted">
+              <span className="text-small-regular shrink-0 text-sware-subtle">
                 ({item.count})
               </span>
             </label>

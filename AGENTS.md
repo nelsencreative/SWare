@@ -14,6 +14,31 @@ Before making changes, read:
 
 Do not assume the repository matches upstream Medusa docs or training memory; inspect the actual files and installed package docs.
 
+## MANDATORY CHANGELOG POLICY
+
+The root `changelogs/` directory is the permanent, sequential, task-based record of completed development work. Every agent, regardless of model, session, or task type, MUST follow this policy.
+
+Mandatory rules:
+
+1. Before making modifications, every agent MUST read the existing changelogs relevant to its task.
+2. Every agent MUST inspect the `changelogs/` directory and determine the highest existing sequence number before choosing a filename.
+3. After completing and auditing any task that modifies project files, every agent MUST create exactly ONE new `.txt` changelog file.
+4. Changelog filenames MUST be the next available four-digit sequential number (`0001.txt`, `0002.txt`, ...). Never reuse, overwrite, delete, or skip to an arbitrary number. Verify the target filename does not already exist before creating it.
+5. Every changelog MUST be written in English, concise, and factual.
+6. Every changelog MUST begin with a title (`# CHANGELOG NNNN`), a subtitle, a completion timestamp in WIB (UTC+7, format `YYYY-MM-DD HH:MM WIB`), and a task description, followed by a `CHANGES:` list naming each modified relative file path and what changed in it.
+7. Every changelog MUST describe actual completed modifications, not intended, planned, or inspected-only changes. Do not list unmodified files or claim unimplemented work.
+8. Agents MUST NOT create multiple changelog files for individual edits within the same task. One completed task that modifies project files = one changelog file.
+9. Agents MUST NOT include secrets, API keys, passwords, or sensitive environment values in changelogs.
+10. Agents MUST verify that the new changelog file exists and is readable after creating it.
+11. This policy applies to every task type that modifies project files: frontend, backend, UI, styling, responsive/layout fixes, components, functionality, API integration, database, configuration, dependencies, bug fixes, refactoring, performance, and security changes.
+12. Analysis-only tasks that do not modify project files do not require a changelog. If a development task is only partially completed, document the actual completed portion and remaining status honestly.
+
+Mandatory completion condition:
+
+**A development task that modifies project files is NOT considered complete until its changelog has been written and verified.**
+
+An agent must never silently skip this requirement. If changelog creation fails, the agent must report the failure and must not claim full task completion.
+
 ## Project Safety
 
 - Preserve existing Medusa functionality (catalog, pricing, carts, checkout, orders, customers, payments, admin).
@@ -36,7 +61,7 @@ When working on storefront UI:
 - Ensure responsive behavior across the documented breakpoints.
 - Preserve accessibility and usability (semantics, focus states, labels, keyboard behavior).
 - Do not replace working commerce functionality with static mockups; keep real data, forms, variant selection, cart, checkout, account, and agent endpoints connected.
-- Note: the current storefront still uses the Medusa starter design; `RE-DESIGN.md` describes the target redesign and has not been applied yet.
+- Note: the SWare Brutalist-Tech redesign from `RE-DESIGN.md` is implemented in `apps/storefront` (design tokens, theme switcher, editorial shell, square 1:1 product media). Preserve it when editing UI; see `STRUCTURE.md` §4.8.
 
 ## Implementation Workflow
 

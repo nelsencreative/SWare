@@ -24,14 +24,14 @@ const SearchHit = ({ hit, onNavigate }: SearchHitProps) => {
   }
 
   return (
-    <li>
+    <li className="border-b border-sware-border last:border-b-0">
       <LocalizedClientLink
         href={`/products/${hit.handle}`}
         onClick={onNavigate}
-        className="flex items-center gap-x-4 px-4 py-3 hover:bg-ui-bg-base-hover"
+        className="group flex items-center gap-x-4 px-4 py-3 hover:bg-sware-surface transition-colors"
         data-testid="search-hit-link"
       >
-        <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-rounded bg-ui-bg-subtle">
+        <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-none border border-sware-border bg-sware-surface">
           {hit.thumbnail ? (
             <Image
               src={hit.thumbnail}
@@ -42,12 +42,12 @@ const SearchHit = ({ hit, onNavigate }: SearchHitProps) => {
               draggable={false}
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-ui-fg-muted">
+            <div className="flex h-full w-full items-center justify-center text-sware-subtle">
               <PlaceholderImage size={20} />
             </div>
           )}
         </div>
-        <Text className="txt-medium text-ui-fg-base line-clamp-2">
+        <Text className="txt-medium text-sware-fg line-clamp-2 group-hover:text-sware-brand">
           {hit.title}
         </Text>
       </LocalizedClientLink>

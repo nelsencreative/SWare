@@ -1,37 +1,33 @@
 import { HttpTypes } from "@medusajs/types"
-import { Heading, Text } from "@modules/common/components/ui"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-type ProductInfoProps = {
-  product: HttpTypes.StoreProduct
-}
-
-const ProductInfo = ({ product }: ProductInfoProps) => {
+// ponytail: description lives next to the title on the PDP; no extra abstraction.
+const ProductInfo = ({ product }: { product: HttpTypes.StoreProduct }) => {
   return (
-    <div id="product-info">
-      <div className="flex flex-col gap-y-4 lg:max-w-[500px] mx-auto">
+    <div id="product-info" className="border-b border-sware-border pb-8">
+      <div className="flex flex-col gap-y-4 small:pl-10">
         {product.collection && (
           <LocalizedClientLink
             href={`/collections/${product.collection.handle}`}
-            className="text-medium text-ui-fg-muted hover:text-ui-fg-subtle"
+            className="font-mono text-[10px] uppercase tracking-[0.2em] text-sware-muted hover:text-sware-brand transition-colors"
           >
             {product.collection.title}
           </LocalizedClientLink>
         )}
-        <Heading
-          level="h1"
-          className="text-3xl leading-10 text-ui-fg-base"
+        <h1
+          className="text-3xl small:text-4xl font-semibold tracking-[-0.03em] leading-[1.05] text-sware-fg"
           data-testid="product-title"
         >
           {product.title}
-        </Heading>
-
-        <Text
-          className="text-medium text-ui-fg-subtle whitespace-pre-line"
-          data-testid="product-description"
-        >
-          {product.description}
-        </Text>
+        </h1>
+        {product.description && (
+          <p
+            className="text-base-regular text-sware-muted whitespace-pre-line max-w-prose"
+            data-testid="product-description"
+          >
+            {product.description}
+          </p>
+        )}
       </div>
     </div>
   )

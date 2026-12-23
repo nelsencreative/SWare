@@ -19,8 +19,9 @@ SWare is a full-stack e-commerce monorepo built on Medusa.js v2 (`@medusajs/medu
   - `AGENTS.md` — primary agent instructions.
   - `CLAUDE.md` — points to `AGENTS.md`.
   - `README.md` — upstream Medusa DTC Starter README (parts are stale; see Known Limitations).
-  - `RE-DESIGN.md` — SWare storefront redesign blueprint (visual/UX specification). The redesign has **not** been implemented.
+  - `RE-DESIGN.md` — SWare storefront redesign blueprint (visual/UX specification). Implemented in `apps/storefront` (see §4.8).
   - `STRUCTURE.md` — this file.
+  - `changelogs/` — sequential root-level task changelogs (`0001.txt`, ...); mandatory policy in `AGENTS.md`.
 - **Git:** no `.git` directory observed in the workspace.
 
 Backend is a lightly customized Medusa v2 installation: default commerce modules, a custom product search index, region policy metadata helpers, migration scripts, and placeholder custom API routes. Storefront is the Medusa Next.js starter extended with InstantSearch product listing, UCP/MCP agent endpoints, product Markdown responses, store-policy pages, SEO/structured data, locale/currency support, and Stripe/Adyen payment UI.
@@ -39,6 +40,7 @@ SWare/
 ├── README.md
 ├── RE-DESIGN.md
 ├── STRUCTURE.md
+├── changelogs/                       # One sequential .txt per completed task (0001.txt, ...)
 ├── .gitignore
 ├── .npmrc
 ├── eslint.config.ts                  # Root ESLint: @medusajs/eslint-plugin recommended
@@ -248,8 +250,8 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
 - Feature modules under `src/modules/<feature>`: `account`, `cart`, `categories`, `checkout`, `collections`, `common`, `home`, `layout`, `order`, `policies`, `products`, `search`, `shipping`, `skeletons`, `store`.
 - Common UI primitives in `src/modules/common/components/ui/index.tsx` (`Text`, `Heading`, `Button`, `Container`, `Badge`, `IconBadge`, `IconButton`, `Label`, `Input`, `Table`, `RadioGroup`, `Checkbox`, `clx`) — local replacements for some `@medusajs/ui` usages. Icons under `src/modules/common/icons`.
 - Styling: Tailwind CSS `^3.0.23` via `postcss.config.js`; `tailwind.config.js` uses `@medusajs/ui-preset`, custom grey scale, radii, breakpoints (`2xsmall 320`, `xsmall 512`, `small 1024`, `medium 1280`, `large 1440`, `xlarge 1680`, `2xlarge 1920`), Inter font stack, animations. `tailwindcss-radix` plugin. `globals.css`: Tailwind layers, `content-container` (`max-w-[1440px] px-6`), `.contrast-btn`, typography classes (`text-small-regular`, `text-2xl-semi`, etc.), scrollbar/autofill utilities.
-- Design system currently is default Medusa starter look (white/black/grey, `ui-*` tokens). `RE-DESIGN.md` specifies future SWare Brutalist-Tech orange/dark design; not yet applied.
-- **Theme/dark mode:** `darkMode: "class"` is configured in Tailwind, but no theme toggle, no `.dark` class management, and no dark-mode UI implementation exists. Root sets `data-mode="light"`.
+- Design system: SWare Brutalist-Tech / Editorial Commerce theme implemented from `RE-DESIGN.md` — orange `#FF5A02` accent, near-black `#0C0C0C`, light/dark semantic CSS variables in `globals.css`, square corners for cards/buttons/inputs (Tailwind radius overrides, badges may use `rounded-full`), divider-based grids (`.product-grid`), square 1:1 product media (`Thumbnail`). Medusa `ui-*` preset variables are remapped to the SWare palette so both APIs resolve to one token set.
+- **Theme/dark mode:** three-mode switcher (`system`/`light`/`dark`) in `modules/common/components/theme-provider` + `theme-switcher`; `system` default, persisted in `localStorage` under `sware-theme`, inline pre-paint script in `app/layout.tsx` prevents theme flash, OS preference changes followed, `.dark` class + `data-mode` applied on `<html>`. Switcher lives in header (desktop) and mobile menu drawer.
 
 ### 4.5 State management
 - No global state library. Server Components + Server Actions for server data; local React `useState`/context for UI.
@@ -285,6 +287,15 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
   - Sitemap lists static paths, products, categories, collections per country; robots disallows cart/checkout/account/order/buy.
 - **Responsive behavior:** Tailwind breakpoints; nav switches to side menu; checkout grid `small:grid-cols-[1fr_416px]`; product layout stacks below `small`; mobile product actions bar; search drawer full-height right panel; standard starter responsive patterns.
 - **SEO:** metadata/alternates/hreflang on home/product; JSON-LD Organization/WebSite/Product; OpenGraph/Twitter images in `src/app`; canonical URLs via `getSiteOrigin` (`NEXT_PUBLIC_BASE_URL` or request headers).
+
+### 4.8 SWare redesign implementation (visual layer)
+- **Tokens:** `src/styles/globals.css` defines `:root`/`.dark` SWare variables (`--brand #FF5A02`, background/foreground/surface/border/muted/subtle) and overrides Medusa preset variables (`--bg-*`, `--fg-*`, `--border-*`) so `ui-*` classes follow the theme. `tailwind.config.js` adds `brand`/`sware.*` utilities, a Georgia serif stack for editorial italic accents, square radius overrides (cards/buttons/inputs `0px`; `rounded-full` kept for badges), and `.product-grid` divider grid in `globals.css`. Global page scrollbar visuals hidden while scrolling remains; `prefers-reduced-motion` honored.
+- **Theme:** `ThemeProvider` + pre-paint script (`sware-theme` localStorage key); `ThemeSwitcher` segmented control with System/Light/Dark.
+- **Shell:** `Ticker` (always orange `#FF5A02` with white text/slashes, factual store labels only), rebuilt `Nav` (SWare brand + desktop links in a single `.sware-hatch` diagonal-pattern column, `StoreLogo` theme-aware assets from `/logo-black.png` + `/logo-white.png` with fallback, right search/theme/account/cart groups separated by borders with responsive min widths), `SideMenu` mobile Dialog drawer (nav links, active state, theme switcher, locale/country selectors), `Footer` data-driven columns (shop/categories/collections/support) without starter Medusa links, checkout header rebranded SWare. `.sware-hatch` uses `repeating-linear-gradient` 45° with theme-aware `--hatch-bg`/`--hatch-line` variables; logo assets were not present in `public/` at implementation time, component hides each missing asset on error until supplied.
+- **Home:** editorial `Hero` (mixed sans + serif italic, real category index), `CategoryGrid` from live categories, collection rails using shared `ProductCard`, factual service link strip.
+- **Catalog/PDP:** `ProductCard` shared presentational card; `Thumbnail` always square 1:1 (`aspect-square`, `object-cover`); `/store` InstantSearch layout with desktop sidebar and mobile filter drawer (single widget tree, existing InstantSearch connectors preserved); result count via `useStats`; category/collection pages use border grid + sidebar; PDP two-column layout with `Breadcrumbs`, square gallery, price/options/actions and related products share card/grid; shipping tab links to real policy pages instead of hardcoded claims.
+- **Cart/checkout/account/order:** restyled with tokens, square controls, bordered summary columns, active-border account nav; all server actions, checkout step params, payment wrappers, variant selection/no-JS add-to-cart form, cart cookies, account parallel routes, and UCP/SEO/agent routes left functionally unchanged.
+- **Branding:** `STORE_NAME` is `SWare`; starter copy/links (`Medusa Store`, `/content/*` policy links) replaced with real routes (`/privacy`, `/terms`). `MedusaCTA` component remains in the repo but is no longer rendered.
 
 ---
 
@@ -480,12 +491,14 @@ No storefront test script/test suite exists. No dedicated `format` script; `pret
 - Backend default Medusa commerce capabilities; DB migrations/seed via `db:migrate`; store policies metadata backfill; optional demo product script.
 - Custom product search index + `/store/search` middleware.
 - Storefront region/country routing, home, catalog listing (InstantSearch on `/store`; server lists on category/collection/search), product detail/variants/gallery/related, cart, multi-step checkout with Stripe-like/Adyen/manual UI, account/login/register/addresses/orders/transfers/email verification, policy pages, SEO/JSON-LD/sitemap/robots, llms.txt, product Markdown, UCP REST+MCP profile and cart permalink.
-- Tailwind + Medusa UI preset styling, responsive starter layouts, light theme.
+- SWare Brutalist-Tech redesign from `RE-DESIGN.md`: tokens/theme system, ticker + header, desktop/mobile navigation, category grid, shared `ProductCard`, 1:1 product media, editorial hero, divider-based product grid and filters drawer, redesigned PDP/cart/checkout/account/footer, footer/account/category rebranded from Medusa Store to SWare; no new dependencies added.
 - Docs: `AGENTS.md`, `CLAUDE.md`, `README.md`, `RE-DESIGN.md`, now `STRUCTURE.md`.
 
+### New storefront files added by the redesign
+`src/modules/common/components/{theme-provider,theme-switcher,breadcrumbs,section-heading}/index.tsx`, `src/modules/layout/components/{ticker,nav-links}/index.tsx`, `src/modules/products/components/product-card/index.tsx`, `src/modules/home/components/category-grid/index.tsx`.
+
 ### Not implemented / placeholders
-- SWare storefront redesign from `RE-DESIGN.md` (current UI is still starter styling; no SWare orange/dark theme, no designer components).
-- Dark-mode theme switching (Tailwind `darkMode: "class"` only; no toggle or `.dark` state).
+- Storefront policy pages `/terms`, `/privacy`, `/contact` still render placeholder copy (`PlaceholderNotice`); backend payment providers and missing `/customer-service` route unchanged.
 - Custom backend modules, module links, custom workflows, subscribers, scheduled jobs, custom services, admin widgets/pages.
 - Custom backend API endpoints beyond the two placeholder `custom` GET routes and search middleware.
 - Stripe/Adyen/Medusa Payments provider configuration in backend (storefront UI exists, but providers must be configured/registered in Medusa before they appear).
@@ -513,6 +526,8 @@ No storefront test script/test suite exists. No dedicated `format` script; `pret
 - **Stubbed cart functions:** `applyGiftCard`, `removeDiscount`, `removeGiftCard` in `lib/data/cart.ts` are commented out/empty.
 - **Root workspace:** no git metadata; do not rely on git commands without verifying repo state.
 - **Environment:** local `.env`/`.env.local` contain secrets and extra keys not in templates; never print or commit.
+- **Pre-existing verification debt (storefront):** `npx tsc --noEmit` reports two existing `SearchClient` type errors in `modules/layout/components/search/index.tsx` and `modules/store/templates/index.tsx` (build ignores TS errors); `npx eslint .` reports pre-existing errors in `src/lib/data/cart.ts` (stubbed gift-card/discount functions, `any`/unused args, `@ts-ignore`) and several React hook warnings. Redesign did not introduce new type or lint errors.
+- **Policy placeholders:** `/terms`, `/privacy`, `/contact` are still placeholder content (restyled as SWare pages); replace before launch.
 
 ---
 

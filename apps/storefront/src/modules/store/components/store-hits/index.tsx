@@ -2,11 +2,12 @@
 
 import type { Hit } from "instantsearch.js"
 import { useEffect, useRef } from "react"
-import { useHits, useInstantSearch } from "react-instantsearch"
+import { useHits, useInstantSearch, useStats } from "react-instantsearch"
 
 import useSearchSettled from "@lib/hooks/use-search-settled"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { priceAttribute } from "@lib/search-client"
 import { Text } from "@modules/common/components/ui"
+import ProductCard from "@modules/products/components/product-card"
 import Thumbnail from "@modules/products/components/thumbnail"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
 import SearchPagination from "./pagination"
@@ -28,6 +29,7 @@ type StoreHitsProps = {
 const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
   const { items } = useHits<ProductHit>()
   const { status, error, indexUiState } = useInstantSearch()
+  const { nbHits } = useStats()
   const { isSearching, hasNoResultsYet } = useSearchSettled()
 
   const { page, ...refinements } = indexUiState
@@ -51,7 +53,7 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
   if (status === "error") {
     return (
       <Text
-        className="py-16 text-center text-ui-fg-error"
+        className="py-16 text-center text-red-500"
         data-testid="products-error"
       >
         Couldn&apos;t load products
@@ -62,40 +64,43 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
 
   return (
     <>
+      <div className="mb-4 flex items-center justify-between">
+        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-sware-muted">
+          {typeof nbHits === "number" ? `${nbHits} products` : "Products"}
+        </span>
+      </div>
       {showSkeleton ? (
         <SkeletonProductGrid numberOfProducts={hitsPerPage} />
       ) : !items.length ? (
-        <Text
-          className="py-16 text-center text-ui-fg-subtle"
+        <div
+          className="border border-sware-border py-16 px-6 text-center"
           data-testid="no-products"
         >
-          No products matched these filters.
-        </Text>
+          <Text className="text-sware-fg">No products matched these filters.</Text>
+          <Text className="mt-2 text-small-regular text-sware-muted">
+            Clear a filter or try a different search term.
+          </Text>
+        </div>
       ) : (
-        <ul
-          className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
-          data-testid="products-list"
-        >
+        <ul className="product-grid" data-testid="products-list">
           {items.map((hit) =>
             hit.handle ? (
               <li key={hit.objectID}>
-                <LocalizedClientLink
+                <ProductCard
                   href={`/products/${hit.handle}`}
-                  className="group"
-                >
-                  <div data-testid="product-wrapper">
+                  title={hit.title ?? ""}
+                  media={
                     <Thumbnail thumbnail={hit.thumbnail} size="full" />
-                    <div className="flex txt-compact-medium mt-4 justify-between">
-                      <Text
-                        className="text-ui-fg-subtle"
-                        data-testid="product-title"
-                      >
-                        {hit.title}
-                      </Text>
-                      <HitPrice hit={hit} currencyCode={currencyCode} />
-                    </div>
-                  </div>
-                </LocalizedClientLink>
+                  }
+                  badge={
+                    hit[priceAttribute("on_sale", currencyCode)] === true ? (
+                      <span className="bg-sware-brand px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-white">
+                        Sale
+                      </span>
+                    ) : undefined
+                  }
+                  price={<HitPrice hit={hit} currencyCode={currencyCode} />}
+                />
               </li>
             ) : null
           )}

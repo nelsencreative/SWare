@@ -3,12 +3,12 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 
 const SignInPrompt = () => {
   return (
-    <div className="bg-white flex items-center justify-between">
+    <div className="bg-sware-surface border border-sware-border p-4 flex flex-col xsmall:flex-row gap-4 items-start xsmall:items-center justify-between">
       <div>
-        <Heading level="h2" className="txt-xlarge">
+        <Heading level="h2" className="text-base-semi uppercase tracking-[0.08em]">
           Already have an account?
         </Heading>
-        <Text className="txt-medium text-ui-fg-subtle mt-2">
+        <Text className="txt-medium text-sware-muted mt-1">
           Sign in for a better experience.
         </Text>
       </div>
