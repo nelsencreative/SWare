@@ -13,14 +13,16 @@ export const convertToLocale = ({
   currency_code,
   minimumFractionDigits,
   maximumFractionDigits,
-  locale = "en-US",
+  locale = currency_code?.toLowerCase() === "idr" ? "id-ID" : "en-US",
 }: ConvertToLocaleParams) => {
   return currency_code && !isEmpty(currency_code)
     ? new Intl.NumberFormat(locale, {
         style: "currency",
         currency: currency_code,
-        minimumFractionDigits,
-        maximumFractionDigits,
+        minimumFractionDigits:
+          currency_code.toLowerCase() === "idr" ? 0 : minimumFractionDigits,
+        maximumFractionDigits:
+          currency_code.toLowerCase() === "idr" ? 0 : maximumFractionDigits,
       }).format(amount)
     : amount.toString()
 }

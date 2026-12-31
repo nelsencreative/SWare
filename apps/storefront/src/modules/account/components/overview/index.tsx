@@ -3,6 +3,7 @@ import { Container } from "@modules/common/components/ui"
 import ChevronDown from "@modules/common/icons/chevron-down"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { convertToLocale } from "@lib/util/money"
+import { getCustomerWhatsapp } from "@lib/util/contact"
 import { HttpTypes } from "@medusajs/types"
 
 type OverviewProps = {
@@ -49,17 +50,13 @@ const Overview = ({ customer, orders }: OverviewProps) => {
               </div>
 
               <div className="flex flex-col gap-y-4">
-                <h3 className="text-large-semi">Addresses</h3>
-                <div className="flex items-end gap-x-2">
-                  <span
-                    className="text-3xl-semi leading-none"
-                    data-testid="addresses-count"
-                    data-value={customer?.addresses?.length || 0}
-                  >
-                    {customer?.addresses?.length || 0}
+                <h3 className="text-large-semi">Kontak</h3>
+                <div className="flex flex-col gap-y-1 text-small-regular">
+                  <span data-testid="customer-phone-current">
+                    No. Telp: {customer?.phone || "-"}
                   </span>
-                  <span className="uppercase text-base-regular text-ui-fg-subtle">
-                    Saved
+                  <span data-testid="customer-whatsapp-current">
+                    No. WhatsApp: {getCustomerWhatsapp(customer) || "-"}
                   </span>
                 </div>
               </div>
@@ -154,11 +151,7 @@ const getProfileCompletion = (customer: HttpTypes.StoreCustomer | null) => {
     count++
   }
 
-  const billingAddress = customer.addresses?.find(
-    (addr) => addr.is_default_billing
-  )
-
-  if (billingAddress) {
+  if (getCustomerWhatsapp(customer)) {
     count++
   }
 

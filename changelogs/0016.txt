@@ -1,0 +1,12 @@
+# CHANGELOG 0016
+Subtitle: Animated Thinking Orb Indicator for the Overview Agent Chat
+Date & Time: 2026-12-27 03:25 WIB
+Task: Integrate the provided `thinking-orbs.tsx` dotted-sphere component as the "Agent sedang berpikir..." indicator in the Overview admin chat.
+
+CHANGES:
+- apps/backend/src/admin/components/agent/thinking-orbs.tsx: added the provided `Orb` / `mountOrb` component (VARIANTS, PERIOD, clocks, shape/render hooks) with two ES2020 compatibility edits for the admin tsconfig: `Object.hasOwn` -> `Object.prototype.hasOwnProperty.call` and `walks[1 - w].at(-1)` -> explicit last-index access.
+- apps/backend/src/admin/components/agent/agent-chat.tsx: imports `Orb`; the `sending` typing indicator now renders `<Orb state="working" size={20} label="Agent sedang berpikir" />` beside the existing "Agent sedang berpikir..." text inside the same bubble (`data-testid="agent-typing"` preserved).
+
+VERIFICATION:
+- `npx tsc --noEmit -p src/admin/tsconfig.json` clean.
+- `npm run build --workspace @dtc/backend` succeeded (backend 48.13s, frontend 55.44s).

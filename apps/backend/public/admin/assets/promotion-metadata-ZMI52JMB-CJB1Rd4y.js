@@ -1,0 +1,1 @@
+import{t as e}from"./chunk-CIDOB4WN-CTIDeJjm.js";import{Et as t,Pt as n,Wc as r,bf as i,v as a}from"./index-D4Y20SQ9.js";var o=i(),s=()=>{let{id:i}=r(),{promotion:s,isPending:c,isError:l,error:u}=t(i),{mutateAsync:d,isPending:f}=n(i);if(l)throw u;return o.jsx(a,{children:o.jsx(e,{isPending:c,isMutating:f,hook:d,metadata:s?.metadata})})};export{s as Component};

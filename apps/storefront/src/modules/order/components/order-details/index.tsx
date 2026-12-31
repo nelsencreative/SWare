@@ -7,6 +7,17 @@ type OrderDetailsProps = {
 }
 
 const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
+  const metadata = (order.metadata ?? {}) as Record<string, unknown>
+  const phone =
+    typeof metadata.customer_phone === "string" && metadata.customer_phone
+      ? metadata.customer_phone
+      : order.shipping_address?.phone || null
+  const whatsapp =
+    typeof metadata.customer_whatsapp === "string" &&
+    metadata.customer_whatsapp
+      ? metadata.customer_whatsapp
+      : null
+
   const formatStatus = (str: string) => {
     const formatted = str.split("_").join(" ")
 
@@ -25,6 +36,29 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
         </span>
         .
       </Text>
+      {(phone || whatsapp) && (
+        <div className="mt-2 flex flex-col gap-y-1 text-ui-fg-base">
+          {phone && (
+            <Text>
+              No. Telp:{" "}
+              <span className="font-semibold" data-testid="order-contact-phone">
+                {phone}
+              </span>
+            </Text>
+          )}
+          {whatsapp && (
+            <Text>
+              No. WhatsApp:{" "}
+              <span
+                className="font-semibold"
+                data-testid="order-contact-whatsapp"
+              >
+                {whatsapp}
+              </span>
+            </Text>
+          )}
+        </div>
+      )}
       <Text className="mt-2">
         Order date:{" "}
         <span data-testid="order-date">

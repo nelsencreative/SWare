@@ -1,0 +1,12 @@
+# CHANGELOG 0015
+Subtitle: Paginated Smart Monitoring Panel and Desktop Height Aligned to Overview Bottom
+Date & Time: 2026-12-27 02:35 WIB
+Task: Constrain the Smart Monitoring box on `/app/overview` with pagination. On desktop the panel height follows the bottom of the "Laporan Need Help Terbaru" / "Testimoni Terbaru" row; on mobile the panel is capped so it does not create a deep scroll.
+
+CHANGES:
+- apps/backend/src/admin/components/agent/smart-monitoring.tsx: added `PAGE_SIZE = 3`, `page` state, clamped `safePage`, and `pageReports` slice; report list renders only the active page (inner scroll retained for unusually tall cards). Added footer with "Sebelumnya" / "Berikutnya" buttons, page counter (`1/3`), and visible range (`1–3 dari N`); footer hidden while loading, on error, or when there are no reports. Root uses `max-h-[420px]` on mobile/tablet and `xl:h-full xl:max-h-none` so desktop fills the grid cell.
+- apps/backend/src/admin/routes/overview/page.tsx: right column (`xl:col-span-4`) now `xl:items-stretch`; removed fixed `h-[460px] xl:h-[520px]` wrapper around SmartMonitoring and replaced it with a `flex min-h-0 xl:flex-1` wrapper so the Monitoring box bottom lines up with the left column's latest Help/Testimoni report cards on desktop. Agent chat keeps its `aspect-[4/5]` block.
+
+VERIFICATION:
+- `npx tsc --noEmit -p src/admin/tsconfig.json` clean.
+- `npm run build --workspace @dtc/backend` succeeded (backend 64.79s, frontend 74.75s).

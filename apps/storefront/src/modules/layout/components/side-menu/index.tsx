@@ -16,6 +16,9 @@ import useToggleState from "@lib/hooks/use-toggle-state"
 const SideMenuItems = [
   { name: "Home", href: "/" },
   { name: "Store", href: "/store" },
+  { name: "SWare Hub", href: "/hub" },
+  { name: "Orders", href: "/account/orders" },
+  { name: "Testimoni", href: "/testimoni" },
   { name: "Account", href: "/account" },
   { name: "Cart", href: "/cart" },
   { name: "Shipping", href: "/shipping" },

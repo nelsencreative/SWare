@@ -15,6 +15,15 @@ import {
 } from "./cookies"
 import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
+import { MAX_CUSTOMER_NOTE_LENGTH } from "@lib/util/qris"
+import {
+  CART_CONTACT_PHONE_KEY,
+  CART_CONTACT_WHATSAPP_KEY,
+  CUSTOMER_WHATSAPP_METADATA_KEY,
+  normalizePhoneNumber,
+  validatePhoneNumber,
+} from "@lib/util/contact"
+import { updateCustomer } from "./customer"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -112,6 +121,60 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
       return cart
     })
     .catch(medusaError)
+}
+
+export async function setCustomerNote(note: string): Promise<{
+  error: string | null
+}> {
+  try {
+    if (typeof note !== "string") {
+      return { error: "Invalid customer note." }
+    }
+
+    if (note.length > MAX_CUSTOMER_NOTE_LENGTH) {
+      return {
+        error: `Customer note must be ${MAX_CUSTOMER_NOTE_LENGTH} characters or fewer.`,
+      }
+    }
+
+    const cartId = await getCartId()
+
+    if (!cartId) {
+      return { error: "No existing cart found." }
+    }
+
+    const headers = {
+      ...(await getAuthHeaders()),
+    }
+
+    const { cart } = await sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(
+      `/store/carts/${cartId}`,
+      {
+        method: "GET",
+        query: { fields: "id,metadata" },
+        headers,
+        cache: "no-store",
+      }
+    )
+
+    const currentMetadata = (cart.metadata ?? {}) as Record<string, unknown>
+
+    await updateCart({
+      metadata: {
+        ...currentMetadata,
+        customer_note: note.length ? note : null,
+      },
+    })
+
+    return { error: null }
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not save the customer note.",
+    }
+  }
 }
 
 export async function addToCart({
@@ -386,12 +449,103 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
   )
 }
 
+export async function setDigitalContact(
+  currentState: unknown,
+  formData: FormData
+) {
+  let countryCode = ""
+
+  try {
+    const email = String(formData.get("email") ?? "").trim()
+    const phoneRaw = String(formData.get("phone") ?? "")
+    const whatsappRaw = String(formData.get("whatsapp") ?? "")
+    countryCode = String(formData.get("country_code") ?? "").toLowerCase()
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return "Email tidak valid."
+    }
+
+    const phoneError = validatePhoneNumber(phoneRaw, "No. Telp")
+    if (phoneError) {
+      return phoneError
+    }
+
+    const whatsappError = validatePhoneNumber(whatsappRaw, "No. WhatsApp")
+    if (whatsappError) {
+      return whatsappError
+    }
+
+    if (!countryCode) {
+      throw new Error("Missing country code when setting contact")
+    }
+
+    const phone = normalizePhoneNumber(phoneRaw)
+    const whatsapp = normalizePhoneNumber(whatsappRaw)
+    const cartId = await getCartId()
+
+    if (!cartId) {
+      return "Cart tidak ditemukan."
+    }
+
+    const headers = {
+      ...(await getAuthHeaders()),
+    }
+
+    const { cart } = await sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(
+      `/store/carts/${cartId}`,
+      {
+        method: "GET",
+        query: { fields: "id,metadata" },
+        headers,
+        cache: "no-store",
+      }
+    )
+
+    const currentMetadata = (cart.metadata ?? {}) as Record<string, unknown>
+
+    await updateCart({
+      email,
+      metadata: {
+        ...currentMetadata,
+        [CART_CONTACT_PHONE_KEY]: phone,
+        [CART_CONTACT_WHATSAPP_KEY]: whatsapp,
+      },
+    })
+
+    if ("authorization" in headers) {
+      try {
+        const { customer } = await sdk.client.fetch<{
+          customer: HttpTypes.StoreCustomer
+        }>("/store/customers/me", {
+          method: "GET",
+          headers,
+          cache: "no-store",
+        })
+
+        await updateCustomer({
+          phone,
+          metadata: {
+            ...(customer.metadata ?? {}),
+            [CUSTOMER_WHATSAPP_METADATA_KEY]: whatsapp,
+          },
+        })
+      } catch {
+        // Keep checkout contact snapshot even if profile sync fails.
+      }
+    }
+  } catch (e) {
+    return e instanceof Error ? e.message : "Gagal menyimpan data kontak."
+  }
+
+  redirect(`/${countryCode}/checkout?step=payment`)
+}
+
 /**
  * Places an order for a cart. If no cart ID is provided, it will use the cart ID from the cookies.
  * @param cartId - optional - The ID of the cart to place an order for.
  * @returns The cart object if the order was successful, or null if not.
  */
-export async function placeOrder(cartId?: string) {
+export async function placeOrder(cartId?: string, countryCode?: string) {
   const id = cartId || (await getCartId())
 
   if (!id) {
@@ -412,14 +566,16 @@ export async function placeOrder(cartId?: string) {
     .catch(medusaError)
 
   if (cartRes?.type === "order") {
-    const countryCode =
-      cartRes.order.shipping_address?.country_code?.toLowerCase()
+    const resolvedCountryCode =
+      cartRes.order.shipping_address?.country_code?.toLowerCase() ||
+      cartRes.order.billing_address?.country_code?.toLowerCase() ||
+      countryCode?.toLowerCase()
 
     const orderCacheTag = await getCacheTag("orders")
     revalidateTag(orderCacheTag, { expire: 0 })
 
     removeCartId()
-    redirect(`/${countryCode}/order/${cartRes?.order.id}/confirmed`)
+    redirect(`/${resolvedCountryCode}/order/${cartRes?.order.id}/confirmed`)
   }
 
   return cartRes.cart

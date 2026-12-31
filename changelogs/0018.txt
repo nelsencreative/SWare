@@ -1,0 +1,13 @@
+# CHANGELOG 0018
+Subtitle: Neutral Selected State for the Overview Revenue Period Tabs in Dark Theme
+Date & Time: 2026-12-27 04:40 WIB
+Task: In the Overview page revenue section, the selected period button (Mingguan/Bulanan/Tahunan) was blue in both themes. Make the selected state use a neutral color in dark theme while keeping blue for light theme.
+
+CHANGES:
+- apps/backend/src/admin/routes/overview/page.tsx: selected period button class changed from `bg-ui-bg-interactive text-ui-fg-on-color` to `bg-ui-bg-interactive text-ui-fg-on-color dark:bg-ui-bg-base-pressed dark:text-ui-fg-base`. Unselected buttons and the period switcher layout are unchanged.
+
+VERIFICATION:
+- Headless Edge CDP audit on `/app/overview` toggling the `dark`/`light` classes on `<html>`:
+  - Light theme selected tab: background `rgb(59, 130, 246)` (blue) with white text.
+  - Dark theme selected tab: background `rgb(63, 63, 70)` with text `rgb(244, 244, 245)` (neutral), unselected tabs unchanged.
+- `npm run build --workspace @dtc/backend` succeeded (backend 63.51s, frontend 73.45s).

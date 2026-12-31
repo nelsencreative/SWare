@@ -1,0 +1,1 @@
+import{n as e}from"./chunk-4DZUJIAL-BDvqgHRG.js";import{t}from"./chunk-DRHDNSJA-CGX9U9Pe.js";import{bf as n,ll as r,ul as i}from"./index-D4Y20SQ9.js";var a=n();r(`promotion_method`,{render:(e,n,r,i)=>{let o=n.is_automatic;return a.jsx(t,{text:i(o?`promotions.form.method.automatic.title`:`promotions.form.method.code.title`)})}}),i(`promotion_status`,(t,n)=>a.jsx(e,{promotion:n}));

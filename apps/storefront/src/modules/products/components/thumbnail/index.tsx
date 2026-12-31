@@ -2,7 +2,7 @@ import { clx } from "@modules/common/components/ui"
 import Image from "next/image"
 import React from "react"
 
-import PlaceholderImage from "@modules/common/icons/placeholder-image"
+import ImagePlaceholder from "@modules/common/components/image-placeholder"
 
 type ThumbnailProps = {
   thumbnail?: string | null
@@ -39,16 +39,15 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
       )}
       data-testid={dataTestid}
     >
-      <ImageOrPlaceholder image={initialImage} size={size} alt={alt} />
+      <ImageOrPlaceholder image={initialImage} alt={alt} />
     </div>
   )
 }
 
 const ImageOrPlaceholder = ({
   image,
-  size,
   alt,
-}: Pick<ThumbnailProps, "size" | "alt"> & { image?: string }) => {
+}: Pick<ThumbnailProps, "alt"> & { image?: string }) => {
   return image ? (
     <Image
       src={image}
@@ -60,9 +59,12 @@ const ImageOrPlaceholder = ({
       fill
     />
   ) : (
-    <div className="absolute inset-0 flex h-full w-full items-center justify-center text-sware-subtle">
-      <PlaceholderImage size={size === "small" ? 16 : 24} />
-    </div>
+    <ImagePlaceholder
+      label="Image"
+      bordered={false}
+      className="absolute inset-0"
+      data-testid="product-thumbnail-placeholder"
+    />
   )
 }
 

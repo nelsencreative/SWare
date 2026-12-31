@@ -1,6 +1,7 @@
 import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
 import { clx } from "@modules/common/components/ui"
+import NeedHelp from "@modules/common/components/need-help"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -144,8 +145,17 @@ export default async function Footer() {
                   Contact
                 </LocalizedClientLink>
               </li>
+              <li>
+                <LocalizedClientLink href="/testimoni" className={linkClass}>
+                  Testimoni
+                </LocalizedClientLink>
+              </li>
             </ul>
           </div>
+        </div>
+
+        <div className="border-b border-sware-border py-5">
+          <NeedHelp source="footer" />
         </div>
 
         <div className="flex flex-col xsmall:flex-row gap-2 xsmall:items-center justify-between py-5 font-mono text-[10px] uppercase tracking-[0.16em] text-sware-subtle">

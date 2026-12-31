@@ -85,20 +85,28 @@ const AdyenPaymentButton = ({
         onSubmit: async (state, _component, actions) => {
           setErrorMessage(null)
           handleResult(
-            await submitAdyenPayment({
-              payment_method: state.data.paymentMethod,
-              browser_info: state.data.browserInfo,
-              store_payment_method: state.data.storePaymentMethod,
-              origin: window.location.origin,
-              // Used when the shopper's bank redirects them for authentication.
-              return_url: `${window.location.origin}/api/payment-return?cart_id=${cart.id}&country_code=${countryCode}`,
-            }),
+            await submitAdyenPayment(
+              {
+                payment_method: state.data.paymentMethod,
+                browser_info: state.data.browserInfo,
+                store_payment_method: state.data.storePaymentMethod,
+                origin: window.location.origin,
+                // Used when the shopper's bank redirects them for authentication.
+                return_url: `${window.location.origin}/api/payment-return?cart_id=${cart.id}&country_code=${countryCode}`,
+              },
+              undefined,
+              countryCode as string
+            ),
             actions
           )
         },
         onAdditionalDetails: async (state, _component, actions) => {
           handleResult(
-            await submitAdyenPayment({ details: state.data.details }),
+            await submitAdyenPayment(
+              { details: state.data.details },
+              undefined,
+              countryCode as string
+            ),
             actions
           )
         },

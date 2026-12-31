@@ -1,0 +1,18 @@
+# CHANGELOG 0017
+Subtitle: Neutral Admin Chat Bubble, Mobile-First Chat Column, Paginated Monitoring Box, and Optimistic Send with Auto-Scroll
+Date & Time: 2026-12-27 04:25 WIB
+Task: Apply the previously requested Overview chat fixes that were missing (admin bubble color, chat position on mobile, Smart Monitoring desktop height with pagination), then add auto-scroll on send and an immediate admin bubble so the message shows before the agent replies.
+
+CHANGES:
+- apps/backend/src/admin/components/agent/agent-chat.tsx:
+  - Admin (user) bubble recolored from `bg-ui-bg-interactive text-ui-fg-on-color` (blue) to `border border-ui-border-base bg-ui-bg-base-pressed text-ui-fg-base` (neutral, theme-aware).
+  - `handleSend` now inserts an optimistic user message (`temp-<timestamp>`, with selected skill chips) before the request, scrolls to bottom immediately, then replaces it with the API `user_message` and appends `assistant_message`; on failure the optimistic message is removed and the input restored.
+  - Added an effect on `messages.length` + `sending` that calls `scrollToBottom()`, so the new admin bubble and the "Agent sedang berpikir..." orb indicator are revealed without manual scrolling.
+- apps/backend/src/admin/routes/overview/page.tsx: right column uses `order-first xl:order-none xl:col-span-4 xl:items-stretch` so the chat panel sits directly under the header on mobile/tablet and stays in the right column on desktop; Smart Monitoring wrapper is `flex min-h-0 xl:flex-1` (fixed `h-[460px]/xl:h-[520px]` removed) so the panel bottom aligns with the "Laporan Need Help Terbaru"/"Testimoni Terbaru" cards on desktop.
+- apps/backend/src/admin/components/agent/smart-monitoring.tsx: pagination of 3 reports per page with `Sebelumnya`/`Berikutnya` buttons, page counter, and visible range; panel capped at `max-h-[420px]` below `xl` and `xl:h-full` at desktop.
+
+VERIFICATION:
+- `npx tsc --noEmit -p src/admin/tsconfig.json` clean; `npm run build --workspace @dtc/backend` succeeded (55.52s backend, 65.72s frontend).
+- Headless Edge CDP audit at 1280/1366/1440/1600/1920px: Smart Monitoring bottom equals the left reports row bottom (`monitorGapToLeftBottom = 0`), pagination shows `1-3 dari 12`, `1/4`.
+- Mobile 390x844 and 360x740: chat panel starts 16px under the header, monitoring capped at 420px, no long page scroll.
+- Chat send test: user bubble count went 6 -> 7 within 400ms with `agent-typing` visible and the message list scrolled to the bottom; after the reply the assistant message was appended and the list stayed at the bottom.

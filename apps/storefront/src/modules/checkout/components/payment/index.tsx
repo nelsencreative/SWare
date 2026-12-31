@@ -1,12 +1,14 @@
 "use client"
 import { RadioGroup } from "@headlessui/react"
-import { getPaymentInfo, isStripeLike } from "@lib/constants"
-import { initiatePaymentSession } from "@lib/data/cart"
+import { getPaymentInfo, isManual, isStripeLike } from "@lib/constants"
+import { initiatePaymentSession, setCustomerNote } from "@lib/data/cart"
+import { MAX_CUSTOMER_NOTE_LENGTH } from "@lib/util/qris"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
+import CustomerNoteField from "@modules/checkout/components/customer-note"
 import Divider from "@modules/common/components/divider"
 import {
   Button,
@@ -36,6 +38,12 @@ const Payment = ({
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
     activeSession?.provider_id ?? ""
   )
+  const initialNote = (cart.metadata as Record<string, unknown> | null)
+    ?.customer_note
+  const [customerNote, setCustomerNoteValue] = useState(
+    typeof initialNote === "string" ? initialNote : ""
+  )
+  const [noteError, setNoteError] = useState<string | null>(null)
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -57,8 +65,7 @@ const Payment = ({
     (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
   )
 
-  const paymentReady =
-    (activeSession && (cart?.shipping_methods?.length ?? 0) !== 0) || paidByGiftcard
+  const paymentReady = Boolean(activeSession) || paidByGiftcard
 
   const createQueryString = useCallback(
     (name: string, value: string) => {
@@ -76,9 +83,34 @@ const Payment = ({
     })
   }
 
+  const saveCustomerNote = async (): Promise<boolean> => {
+    if (customerNote.length > MAX_CUSTOMER_NOTE_LENGTH) {
+      setNoteError(
+        `Customer note must be ${MAX_CUSTOMER_NOTE_LENGTH} characters or fewer.`
+      )
+      return false
+    }
+
+    const result = await setCustomerNote(customerNote)
+
+    if (result?.error) {
+      setNoteError(result.error)
+      return false
+    }
+
+    setNoteError(null)
+    return true
+  }
+
   const handleSubmit = async () => {
     setIsLoading(true)
     try {
+      const noteSaved = await saveCustomerNote()
+
+      if (!noteSaved) {
+        return
+      }
+
       const shouldInputPaymentDetails =
         isStripeLike(selectedPaymentMethod) && !activeSession
 
@@ -181,6 +213,19 @@ const Payment = ({
             </div>
           )}
 
+          <CustomerNoteField
+            value={customerNote}
+            onChange={(value) => {
+              setCustomerNoteValue(value)
+              if (noteError) setNoteError(null)
+            }}
+            onBlur={() => {
+              void saveCustomerNote()
+            }}
+            error={noteError}
+            disabled={isLoading}
+          />
+
           <ErrorMessage
             error={error}
             data-testid="payment-method-error-message"
@@ -205,8 +250,8 @@ const Payment = ({
 
         <div className={isOpen ? "hidden" : "block"}>
           {cart && paymentReady && activeSession ? (
-            <div className="flex items-start gap-x-1 w-full">
-              <div className="flex flex-col w-1/3">
+            <div className="flex flex-col gap-5 w-full small:flex-row small:items-start small:gap-x-8">
+              <div className="flex flex-col w-full small:w-1/3">
                 <Text className="txt-medium-plus text-ui-fg-base mb-1">
                   Payment method
                 </Text>
@@ -216,14 +261,17 @@ const Payment = ({
                 >
                   {getPaymentInfo(activeSession?.provider_id)?.title ||
                     activeSession?.provider_id}
+                  {isManual(activeSession?.provider_id) && (
+                    <span className="text-sware-subtle"> (manual)</span>
+                  )}
                 </Text>
               </div>
-              <div className="flex flex-col w-1/3">
+              <div className="flex flex-col w-full small:w-2/3">
                 <Text className="txt-medium-plus text-ui-fg-base mb-1">
                   Payment details
                 </Text>
                 <div
-                  className="flex gap-2 txt-medium text-ui-fg-subtle items-center"
+                  className="flex flex-col gap-2 txt-medium text-ui-fg-subtle items-start xsmall:flex-row xsmall:items-center"
                   data-testid="payment-details-summary"
                 >
                   <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
@@ -231,12 +279,16 @@ const Payment = ({
                       <CreditCard />
                     )}
                   </Container>
-                  <Text>Another step will appear</Text>
+                  <Text className="leading-relaxed">
+                    {isManual(activeSession?.provider_id)
+                      ? "Place the order to view QRIS payment instructions."
+                      : "Another step will appear"}
+                  </Text>
                 </div>
               </div>
             </div>
           ) : paidByGiftcard ? (
-            <div className="flex flex-col w-1/3">
+            <div className="flex flex-col w-full small:w-1/3">
               <Text className="txt-medium-plus text-ui-fg-base mb-1">
                 Payment method
               </Text>

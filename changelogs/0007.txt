@@ -1,0 +1,71 @@
+# CHANGELOG 0007
+Subtitle: Store Description Snippets, Cloud Upload UI Parity, Mobile Cloud Storage Layout and Option-Level Eligibility
+Date & Time: 2026-12-25 12:58 WIB
+Task: Add truncated product description snippets on store product cards, match Medusa product-create upload field styling in Cloud Storage admin, improve Cloud Storage mobile table/history layout, and extend eligible products with per-product option selection through a stepped multi-select wizard.
+
+## STORE PRODUCT DESCRIPTION SNIPPETS
+
+- Added `getProductDescriptionSnippet` + `PRODUCT_CARD_DESCRIPTION_MAX_LENGTH = 100` in `src/lib/util/product.ts`: collapses whitespace, truncates with word-boundary-safe slicing, strips trailing punctuation, always ends with `...`, total max 100 chars.
+- `ProductCard` accepts `description`, renders snippet between title and price as `text-xs leading-relaxed text-sware-muted line-clamp-2` (theme-aware gray via SWare tokens) with `data-testid="product-description"`.
+- Store search hits now carry `description`: backend search index field changed to `.retrievable()`; `db:migrate` rebuilt index `product_v2 -> product_v3`; `StoreHits` passes `hit.description`; `ProductPreview` passes `product.description`.
+
+## CLOUD STORAGE UPLOAD FIELD
+
+- Added `CloudFileUpload` component styled after Medusa `/app/products/create` FileUpload: dashed bordered component button with `ArrowDownTray`, "Upload file" label, drag & drop/browse, same hover/focus/drag-active states, selected/existing file row card with icon/name/size/format and Trash remove for selected file.
+- `FileFormModal` uses `CloudFileUpload`; legacy custom dropzone markup removed.
+
+## CLOUD STORAGE MOBILE LAYOUT
+
+- Files table: container remains horizontally scrollable, table `min-w-[1280px]` with nowrap header/cells so text no longer wraps into 2–5 lines; mobile swipe hint added above table.
+- Activity History:
+  - Desktop table shown only at `md+`.
+  - Mobile (`<md`) compact list with action badge, file name, actor/time, and `View` button; no horizontal overflow.
+  - `View` opens `FocusModal` "Detail Activity History" with Waktu, Admin, Aktivitas, Data, Sebelum, Sesudah (full before/after snapshot on separate lines) and Close button.
+
+## OPTION-LEVEL ELIGIBLE PRODUCT CONFIGURATION
+
+- New model `CloudFileProductOption` (`cloud_file_product_option`: cloud_file_id, product_id, option_id, option_value_id; unique `(cloud_file_id, option_value_id)`; index file+product); registered in cloud module; migration `Migration20261225043948.ts` applied.
+- Cloud service/workflows/API:
+  - Store/return `option_eligible` links alongside `product_eligible`; create/update accept `option_eligible` JSON; derive product IDs from options; filter options to selected products; removing a product prunes its option links.
+  - History `product_eligible` action now snapshots both product IDs and option links; upload/delete snapshots include `option_eligible`; revert compensation restores options.
+  - Access check resolves order item products + variant option values via `product_variant.options` (`id`, `option_id`); eligibility requires product match and, when option links exist for that product, every constrained option group must match at least one selected option value (OR within option, AND across options); no option links = all variants eligible (legacy/backward compatible).
+- Admin UI:
+  - New `EligibleProductWizard` 3-step FocusModal: (1) Pilih Produk visual list with thumbnail/name/handle/option counts, search, bulk select all; selecting a product auto-selects all its option values; (2) Pilih Opsi grouped per product/option with checkboxes, select-all per option, select-all/clear per product and global bulk select-all/clear; (3) Konfirmasi summary per product showing selected option values or "Semua varian".
+  - `FileFormModal` "Atur Eligible Product" opens wizard, shows readable eligibility summary, sends both `product_eligible` and `option_eligible`.
+  - Cloud page product fetch now requests `*options,*options.values`; table `product_eligible` displays product + option summary; activity history renders option labels for `option_eligible` snapshots.
+
+## FILES CHANGED
+
+- apps/backend/src/search/product.ts
+- apps/backend/src/modules/cloud/models/{cloud-file-product-option,index}.ts
+- apps/backend/src/modules/cloud/{service,utils/serialize}.ts
+- apps/backend/src/modules/cloud/migrations/{Migration20261225043948.ts,.snapshot-cloud.json}
+- apps/backend/src/workflows/cloud/cloud-file-workflows.ts
+- apps/backend/src/api/admin/cloud/{utils,files/route,files/[id]/route,files/[id]/status/route}.ts
+- apps/backend/src/api/store/qris/utils/downloads.ts
+- apps/backend/src/admin/lib/cloud-api.ts
+- apps/backend/src/admin/components/cloud-storage/{cloud-file-upload,eligible-product-wizard,file-form-modal}.tsx
+- apps/backend/src/admin/routes/cloud-storage/page.tsx
+- apps/storefront/src/lib/util/product.ts
+- apps/storefront/src/modules/products/components/{product-card/index,product-preview/index}.tsx
+- apps/storefront/src/modules/store/components/store-hits/index.tsx
+- STRUCTURE.md
+- changelogs/0007.txt
+
+## ACTUAL TESTS / RESULTS
+
+- Search index rebuilt (`product_v2 -> product_v3`); `/store/search` hit document includes description. Headless `/dk/store` render: 4 product cards with description snippets of 98/93/99/93 chars, all ending `...`, with gray/line-clamp classes.
+- Option eligibility API: created file for Panel Pterodactyl with option `Masa Aktif: 30 Hari`; existing confirmed order with variant `7 Hari / 6GB` returned downloads `[]`; new confirmed order with `30 Hari / 6GB` returned the file in downloads and direct download returned 200 (24 bytes).
+- Admin UI headless: Upload modal displays new dropzone "Upload file" text; eligible wizard step 1 lists 8 products; step 2 lists 8 selected products / 41 option values; bulk clear + single value selection; step 3 summary displayed selected option; Confirm returned to form with readable product/option summary; file input preview showed `ui-cloud-test3.zip` 44 B ZIP; submit created `UI Wizard File` row; test file cleaned up via authenticated API.
+- Mobile headless at 375 px: page `scrollWidth <= clientWidth` (no page overflow), files table horizontally scrollable (`table.scrollWidth > parent.clientWidth`), mobile history list visible, desktop history table display none, 33 View buttons; View opened "Detail Activity History" modal with before/after details and Close worked.
+- Typecheck: backend tsc + admin tsc pass; modified storefront files tsc pass (pre-existing SearchClient errors remain).
+- Lint: backend build lint clean; modified storefront files clean (pre-existing warnings in StoreHits refs/payment effects).
+- Builds: `npm run build --workspace @dtc/backend` passes; `npm run build --workspace @dtc/storefront` passes.
+- No automated spec test suites exist; none executed.
+
+## NOTES / RISKS
+
+- Search description snippets require `product_v3` index populated (application restart after migration fills it; verified via `/store/search`).
+- Option eligibility is dynamic by product options; changing option selections affects old and new confirmed orders as required.
+- Mobile Activity History uses compact list + View modal; desktop retains the full table.
+- Product card snippet max 100 chars including trailing `...`; adjust `PRODUCT_CARD_DESCRIPTION_MAX_LENGTH` if design requires different length.

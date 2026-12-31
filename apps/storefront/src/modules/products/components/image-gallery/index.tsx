@@ -1,11 +1,26 @@
 import { HttpTypes } from "@medusajs/types"
 import Image from "next/image"
+import ImagePlaceholder from "@modules/common/components/image-placeholder"
 
 type ImageGalleryProps = {
   images: HttpTypes.StoreProductImage[]
 }
 
 const ImageGallery = ({ images }: ImageGalleryProps) => {
+  if (!images.length) {
+    return (
+      <div className="flex items-start relative">
+        <div className="flex flex-col flex-1 gap-4">
+          <ImagePlaceholder
+            label="Image"
+            className="aspect-square w-full"
+            data-testid="product-gallery-placeholder"
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-start relative">
       <div className="flex flex-col flex-1 gap-4">

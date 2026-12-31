@@ -1,0 +1,36 @@
+# CHANGELOG 0020
+Subtitle: SNode Server Management and Spek Config Presets in the SWare Admin Dashboard
+Date & Time: 2026-12-28 09:55 WIB
+Task: Add SNode integration to SWare so admins can manage SNode (Pelican) servers and Spek Config presets from the dashboard: create servers quickly from presets or manually with full allocation/egg/environment control, list live server state, suspend/unsuspend/reinstall/delete servers, and auto-suspend expired servers.
+
+CHANGES:
+- apps/backend/medusa-config.ts: registered the custom `snode` module.
+- apps/backend/.env.template: documented `SNODE_API_URL`, `SNODE_API_KEY`, `SNODE_PANEL_URL`, `SNODE_DEFAULT_EGG_NAME`.
+- apps/backend/src/modules/snode/models/snode-preset.ts: new `SNodePreset` model (name, description, memory, cpu, disk, swap, io, threads, allocation/backup/database limits).
+- apps/backend/src/modules/snode/models/snode-server.ts: new `SNodeServer` model (snode_server_id unique, name, owner, node, preset, expires_at, expiry_days, expired_suspended_at, created_by).
+- apps/backend/src/modules/snode/models/index.ts: model exports.
+- apps/backend/src/modules/snode/service.ts: `SNodeModuleService` extending MedusaService for presets/servers.
+- apps/backend/src/modules/snode/index.ts: module definition/exports.
+- apps/backend/src/modules/snode/migrations/Migration20261227225313.ts: migration creating `snode_preset` and `snode_server`.
+- apps/backend/src/modules/snode/utils/snode-api.ts: SNode Application API client (nodes, allocations, users, eggs with variables, servers, create, suspend/unsuspend/reinstall/delete-force) with env config and error handling.
+- apps/backend/src/modules/snode/utils/serialize.ts: preset serializer, server admin view builder with condition mapping, preset spec matching, and expiry flags.
+- apps/backend/src/api/admin/snode/utils.ts: request body/parsing helpers and service resolution.
+- apps/backend/src/api/admin/snode/overview/route.ts: GET overview with connection status, presets, mapped servers, nodes, users, eggs, defaults.
+- apps/backend/src/api/admin/snode/allocations/route.ts: GET free/assigned allocations for a node.
+- apps/backend/src/api/admin/snode/presets/route.ts: GET/POST presets with unique-name validation.
+- apps/backend/src/api/admin/snode/presets/[id]/route.ts: PATCH/DELETE preset with unique-name validation.
+- apps/backend/src/api/admin/snode/servers/route.ts: POST quick/manual server creation (auto free allocation/node + default Node.js egg for quick mode; full node/allocation/egg/environment/limits for manual mode) plus local metadata and expiry storage.
+- apps/backend/src/api/admin/snode/servers/[id]/action/route.ts: POST suspend/unsuspend/reinstall/delete against SNode; delete removes local metadata.
+- apps/backend/src/jobs/snode-expire-servers.ts: every-15-minute job that auto-suspends expired servers.
+- apps/backend/src/admin/lib/snode-api.ts: admin types and fetch helpers for SNode endpoints.
+- apps/backend/src/admin/routes/spek-config/page.tsx: Spek Config preset CRUD page (list, create/edit form, delete).
+- apps/backend/src/admin/routes/snode/page.tsx: SNode Server page with connection badge, refresh, server list with condition/preset/expiry details and icon-only actions, quick create, and manual create form.
+- STRUCTURE.md: documented the SNode module, admin API, job, admin pages, env vars, and file table entries.
+
+VERIFICATION:
+- `npx tsc --noEmit -p tsconfig.json` and `npx tsc --noEmit -p src/admin/tsconfig.json` clean; `npm run lint` clean; `npm run build` succeeded.
+- `GET /admin/snode/overview` returned configured=true with live SNode node/egg/user data.
+- Preset create, duplicate-name rejection (400 invalid_data), update, and delete verified.
+- Quick create produced SNode server 3 (auto allocation, Node.js generic egg, 7-day expiry); manual create produced server 4 (Python generic egg, additional allocation, custom limits, 14-day expiry).
+- Suspend/unsuspend/reinstall/delete actions succeeded against SNode; test servers 3 and 4 and the test preset were removed afterward, leaving only the pre-existing SBot-Test server.
+- Built admin bundle contains both `snode-page` and `spek-config-page` routes.

@@ -1,7 +1,9 @@
 import { getProductPrice } from "@lib/util/get-product-price"
+import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import { Text } from "@modules/common/components/ui"
 import ProductCard from "../product-card"
+import QuickAddToCartButton from "../quick-add-to-cart"
 import Thumbnail from "../thumbnail"
 import PreviewPrice from "./price"
 
@@ -16,11 +18,21 @@ export default async function ProductPreview({
   const { cheapestPrice } = getProductPrice({
     product,
   })
+  const quickAddVariant =
+    product.variants?.find((variant) => isVariantInStock(variant)) ??
+    product.variants?.[0]
 
   return (
     <ProductCard
       href={`/products/${product.handle}`}
       title={product.title ?? ""}
+      description={product.description ?? ""}
+      action={
+        <QuickAddToCartButton
+          variantId={quickAddVariant?.id}
+          disabled={!quickAddVariant?.id}
+        />
+      }
       media={
         <Thumbnail
           thumbnail={product.thumbnail}

@@ -1,6 +1,6 @@
 import { Container, Heading, Text } from "@modules/common/components/ui"
 
-import { getPaymentInfo, isStripeLike } from "@lib/constants"
+import { getPaymentInfo, isManual, isStripeLike } from "@lib/constants"
 import Divider from "@modules/common/components/divider"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
@@ -28,7 +28,11 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                 className="txt-medium text-ui-fg-subtle"
                 data-testid="payment-method"
               >
-                {getPaymentInfo(payment.provider_id)?.title || payment.provider_id}
+                {getPaymentInfo(payment.provider_id)?.title ||
+                  payment.provider_id}
+                {isManual(payment.provider_id) && (
+                  <span className="text-sware-subtle"> (manual)</span>
+                )}
               </Text>
             </div>
             <div className="flex flex-col w-2/3">

@@ -1,0 +1,16 @@
+# CHANGELOG 0021
+Subtitle: Inline SNode Owner Creation from the SNode Server Page
+Date & Time: 2026-12-28 13:30 WIB
+Task: Allow SWare admins to create new SNode users directly from the owner section of the SNode Server page (quick and manual create forms) instead of only selecting existing SNode users, including email, username, password with an 8-character generator, timezone, and language.
+
+CHANGES:
+- apps/backend/src/modules/snode/utils/snode-api.ts: added `SNodeCreateUserPayload` and `createSNodeUser` (POST `/users` to the SNode Application API, returns `{ id, username, email }`).
+- apps/backend/src/api/admin/snode/users/route.ts: new authenticated `POST /admin/snode/users` route validating email, username, password (8-255 chars), IANA timezone, and locale code before creating the SNode user.
+- apps/backend/src/admin/lib/snode-api.ts: added `SNodeCreateUserInput` and `createSNodeUser` client helper.
+- apps/backend/src/admin/routes/snode/page.tsx: added a shared `OwnerField` component used by both quick and manual create forms with an icon-only Create User toggle, inline create form (email, username, password, 8-character password generator using `crypto.getRandomValues`, timezone select with IANA zones, language select), validation/toasts, automatic owner selection and overview refresh after creation.
+- STRUCTURE.md: documented the new admin route and inline owner creation UI.
+
+VERIFICATION:
+- `npx tsc --noEmit -p tsconfig.json` and `npx tsc --noEmit -p src/admin/tsconfig.json` clean; `npm run lint` clean; `npm run build` succeeded.
+- `POST /admin/snode/users` rejected invalid input (`Email tidak valid.`), created a test user in live SNode (`id=6`, username `sware-audit-user`), surfaced duplicate-email error (`The email has already been taken.`), and the test user was deleted afterward.
+- Built admin bundle contains the new create-user markers and the running backend serves the updated bundle at `/app/snode`.

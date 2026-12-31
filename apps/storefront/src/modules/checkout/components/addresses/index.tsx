@@ -1,17 +1,19 @@
 "use client"
-import { setAddresses } from "@lib/data/cart"
-import useToggleState from "@lib/hooks/use-toggle-state"
-import compareAddresses from "@lib/util/compare-addresses"
+import { setDigitalContact } from "@lib/data/cart"
+import {
+  getCartContact,
+  getCustomerWhatsapp,
+  isCartContactComplete,
+  WHATSAPP_HELPER_TEXT,
+} from "@lib/util/contact"
 import { CheckCircleSolid } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
+import Input from "@modules/common/components/input"
 import { Heading, Text } from "@modules/common/components/ui"
-import Spinner from "@modules/common/icons/spinner"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useActionState } from "react"
-import BillingAddress from "../billing_address"
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useActionState, useState } from "react"
 import ErrorMessage from "../error-message"
-import ShippingAddress from "../shipping-address"
 import { SubmitButton } from "../submit-button"
 
 const Addresses = ({
@@ -24,20 +26,23 @@ const Addresses = ({
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
+  const { countryCode } = useParams<{ countryCode: string }>()
 
   const isOpen = searchParams.get("step") === "address"
-
-  const { state: sameAsBilling, toggle: toggleSameAsBilling } = useToggleState(
-    cart?.shipping_address && cart?.billing_address
-      ? compareAddresses(cart?.shipping_address, cart?.billing_address)
-      : true
-  )
-
   const handleEdit = () => {
     router.push(pathname + "?step=address")
   }
 
-  const [message, formAction] = useActionState(setAddresses, null)
+  const [message, formAction] = useActionState(setDigitalContact, null)
+  const hasCompleted = isCartContactComplete(cart)
+  const contact = getCartContact(cart)
+  const initialEmail = contact.email || customer?.email || ""
+  const initialPhone = contact.phone || customer?.phone || ""
+  const initialWhatsapp =
+    contact.whatsapp || getCustomerWhatsapp(customer) || ""
+  const [email, setEmail] = useState(initialEmail)
+  const [phone, setPhone] = useState(initialPhone)
+  const [whatsapp, setWhatsapp] = useState(initialWhatsapp)
 
   return (
     <div className="bg-transparent">
@@ -46,10 +51,10 @@ const Addresses = ({
           level="h2"
           className="flex flex-row text-3xl-regular gap-x-2 items-baseline"
         >
-          Shipping Address
-          {!isOpen && <CheckCircleSolid />}
+          Kontak
+          {!isOpen && hasCompleted && <CheckCircleSolid />}
         </Heading>
-        {!isOpen && cart?.shipping_address && (
+        {!isOpen && hasCompleted && (
           <Text>
             <button
               onClick={handleEdit}
@@ -64,116 +69,105 @@ const Addresses = ({
       {isOpen ? (
         <form action={formAction}>
           <div className="pb-8">
-            <ShippingAddress
-              customer={customer}
-              checked={sameAsBilling}
-              onChange={toggleSameAsBilling}
-              cart={cart}
-            />
-
-            {!sameAsBilling && (
-              <div>
-                <Heading
-                  level="h2"
-                  className="text-3xl-regular gap-x-4 pb-6 pt-8"
+            <Text className="txt-medium text-ui-fg-subtle mb-4">
+              Masukkan detail kontak untuk informasi order dan pembayaran.
+            </Text>
+            <input type="hidden" name="country_code" value={countryCode} />
+            <div className="grid grid-cols-1 gap-y-4">
+              <Input
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                data-testid="customer-email-input"
+              />
+              <Input
+                label="No. Telp"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                required
+                data-testid="customer-phone-input"
+              />
+              <div className="flex flex-col gap-y-2">
+                <Input
+                  label="No. WhatsApp"
+                  name="whatsapp"
+                  type="tel"
+                  autoComplete="tel"
+                  value={whatsapp}
+                  onChange={(event) => setWhatsapp(event.target.value)}
+                  required
+                  data-testid="customer-whatsapp-input"
+                />
+                <Text
+                  className="txt-small text-sware-muted"
+                  data-testid="whatsapp-helper-text"
                 >
-                  Billing address
-                </Heading>
-
-                <BillingAddress cart={cart} />
+                  {WHATSAPP_HELPER_TEXT}
+                </Text>
               </div>
-            )}
-            <SubmitButton className="mt-6" data-testid="submit-address-button">
-              Continue to delivery
+            </div>
+            <SubmitButton
+              className="mt-6"
+              data-testid="submit-address-button"
+            >
+              Lanjut ke pembayaran
             </SubmitButton>
-            <ErrorMessage error={message} data-testid="address-error-message" />
+            <ErrorMessage
+              error={message}
+              data-testid="address-error-message"
+            />
           </div>
         </form>
       ) : (
-        <div>
-          <div className="text-small-regular">
-            {cart && cart.shipping_address ? (
-              <div className="flex items-start gap-x-8">
-                <div className="flex items-start gap-x-1 w-full">
-                  <div
-                    className="flex flex-col w-1/3"
-                    data-testid="shipping-address-summary"
-                  >
-                    <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                      Shipping Address
-                    </Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {cart.shipping_address.first_name}{" "}
-                      {cart.shipping_address.last_name}
-                    </Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {cart.shipping_address.address_1}{" "}
-                      {cart.shipping_address.address_2}
-                    </Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {cart.shipping_address.postal_code},{" "}
-                      {cart.shipping_address.city}
-                    </Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {cart.shipping_address.country_code?.toUpperCase()}
-                    </Text>
-                  </div>
-
-                  <div
-                    className="flex flex-col w-1/3 "
-                    data-testid="shipping-contact-summary"
-                  >
-                    <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                      Contact
-                    </Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {cart.shipping_address.phone}
-                    </Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {cart.email}
-                    </Text>
-                  </div>
-
-                  <div
-                    className="flex flex-col w-1/3"
-                    data-testid="billing-address-summary"
-                  >
-                    <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                      Billing Address
-                    </Text>
-
-                    {sameAsBilling ? (
-                      <Text className="txt-medium text-ui-fg-subtle">
-                        Billing and delivery address are the same.
-                      </Text>
-                    ) : (
-                      <>
-                        <Text className="txt-medium text-ui-fg-subtle">
-                          {cart.billing_address?.first_name}{" "}
-                          {cart.billing_address?.last_name}
-                        </Text>
-                        <Text className="txt-medium text-ui-fg-subtle">
-                          {cart.billing_address?.address_1}{" "}
-                          {cart.billing_address?.address_2}
-                        </Text>
-                        <Text className="txt-medium text-ui-fg-subtle">
-                          {cart.billing_address?.postal_code},{" "}
-                          {cart.billing_address?.city}
-                        </Text>
-                        <Text className="txt-medium text-ui-fg-subtle">
-                          {cart.billing_address?.country_code?.toUpperCase()}
-                        </Text>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
+        <div className="text-small-regular">
+          {hasCompleted ? (
+            <div
+              className="grid grid-cols-1 gap-4 xsmall:grid-cols-3"
+              data-testid="digital-contact-summary"
+            >
               <div>
-                <Spinner />
+                <Text className="txt-medium-plus text-ui-fg-base mb-1">
+                  Email
+                </Text>
+                <Text className="txt-medium text-ui-fg-subtle break-all">
+                  {contact.email}
+                </Text>
               </div>
-            )}
-          </div>
+              <div>
+                <Text className="txt-medium-plus text-ui-fg-base mb-1">
+                  No. Telp
+                </Text>
+                <Text
+                  className="txt-medium text-ui-fg-subtle"
+                  data-testid="summary-phone"
+                >
+                  {contact.phone}
+                </Text>
+              </div>
+              <div>
+                <Text className="txt-medium-plus text-ui-fg-base mb-1">
+                  No. WhatsApp
+                </Text>
+                <Text
+                  className="txt-medium text-ui-fg-subtle"
+                  data-testid="summary-whatsapp"
+                >
+                  {contact.whatsapp}
+                </Text>
+              </div>
+            </div>
+          ) : (
+            <Text className="txt-medium text-ui-fg-subtle">
+              Lengkapi kontak terlebih dahulu.
+            </Text>
+          )}
         </div>
       )}
       <Divider className="mt-8" />

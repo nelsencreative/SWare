@@ -1,15 +1,22 @@
 import { Metadata } from "next"
 
 import { listCategories } from "@lib/data/categories"
-import { listCollections } from "@lib/data/collections"
+import { listTestimonialPreviews } from "@lib/data/feedback"
+import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
-import CategoryGrid from "@modules/home/components/category-grid"
-import FeaturedProducts from "@modules/home/components/featured-products"
+import { HttpTypes } from "@medusajs/types"
+import AboutSection from "@modules/home/components/about-section"
+import BenefitsSection from "@modules/home/components/benefits-section"
+import ClosingCtaSection from "@modules/home/components/closing-cta-section"
+import FaqSection from "@modules/home/components/faq-section"
+import FeaturesSection from "@modules/home/components/features-section"
 import Hero from "@modules/home/components/hero"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import HomeProducts from "@modules/home/components/home-products"
+import ServiceTypesSection from "@modules/home/components/service-types-section"
+import TestimonialsSection from "@modules/home/components/testimonials-section"
 
 export const dynamic = "force-static"
 export const revalidate = 60
@@ -21,15 +28,15 @@ export async function generateMetadata(props: {
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
 
   return {
-    title: "SWare — Storefront",
+    title: "SWare — One place, everything is there.",
     description:
-      "Browse the SWare product catalogue across categories and collections, with live pricing, variants, and stock.",
+      "SWare adalah platform e-commerce digital dari Nelsen Creative untuk layanan server, source code bot, dan solusi API digital dalam satu tempat.",
     alternates: {
       canonical: `${origin}/${countryCode}`,
       languages: {
         ...Object.fromEntries(
           listCountryCodes(regions).map((code) => [
-            `en-${code.toUpperCase()}`,
+            `id-${code.toUpperCase()}`,
             `${origin}/${code}`,
           ])
         ),
@@ -43,20 +50,43 @@ export default async function Home(props: {
   params: Promise<{ countryCode: string }>
 }) {
   const params = await props.params
-
   const { countryCode } = params
-
   const region = await getRegion(countryCode)
 
-  const [{ collections }, categories] = await Promise.all([
-    listCollections({ fields: "id, handle, title" }),
-    listCategories({
-      fields: "id,name,handle,description,parent_category_id",
+  const [{ response }, categories, testimonialPreviews] = await Promise.all([
+    listProducts({
+      countryCode,
+      queryParams: { limit: 12 },
     }),
+    listCategories({
+      fields:
+        "id,name,handle,description,parent_category_id,*products",
+    }),
+    listTestimonialPreviews(8),
   ])
 
-  if (!collections || !region) {
+  if (!region) {
     return null
+  }
+
+  const products = response.products ?? []
+  const categoryByProductId = new Map<
+    string,
+    HttpTypes.StoreProductCategory
+  >()
+
+  for (const category of categories ?? []) {
+    const categoryProducts = (
+      category as HttpTypes.StoreProductCategory & {
+        products?: Array<{ id?: string | null } | null> | null
+      }
+    ).products
+
+    for (const product of categoryProducts ?? []) {
+      if (product?.id && !categoryByProductId.has(product.id)) {
+        categoryByProductId.set(product.id, category)
+      }
+    }
   }
 
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
@@ -94,52 +124,18 @@ export default async function Home(props: {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
-      <Hero categories={categories ?? []} countryCode={countryCode} />
-      <CategoryGrid categories={categories ?? []} />
-      <ul className="flex flex-col">
-        <FeaturedProducts collections={collections} region={region} />
-      </ul>
-
-      <section className="border-t border-b border-sware-border" aria-label="Store information">
-        <div className="content-container grid grid-cols-1 small:grid-cols-3 border-l border-sware-border">
-          <LocalizedClientLink
-            href="/shipping"
-            className="group flex flex-col gap-2 p-6 border-r border-b last:border-b-0 small:border-b-0 border-sware-border hover:bg-sware-surface transition-colors"
-          >
-            <span className="eyebrow">01 / Delivery</span>
-            <span className="text-lg font-semibold tracking-tight text-sware-fg group-hover:text-sware-brand transition-colors">
-              Shipping information
-            </span>
-            <span className="text-small-regular text-sware-muted">
-              Shipping options and rates are read from your store region.
-            </span>
-          </LocalizedClientLink>
-          <LocalizedClientLink
-            href="/returns"
-            className="group flex flex-col gap-2 p-6 border-r border-b last:border-b-0 small:border-b-0 border-sware-border hover:bg-sware-surface transition-colors"
-          >
-            <span className="eyebrow">02 / Returns</span>
-            <span className="text-lg font-semibold tracking-tight text-sware-fg group-hover:text-sware-brand transition-colors">
-              Return policy
-            </span>
-            <span className="text-small-regular text-sware-muted">
-              Return windows and terms come from the configured store policy data.
-            </span>
-          </LocalizedClientLink>
-          <LocalizedClientLink
-            href="/store"
-            className="group flex flex-col gap-2 p-6 border-r border-sware-border hover:bg-sware-surface transition-colors"
-          >
-            <span className="eyebrow">03 / Catalogue</span>
-            <span className="text-lg font-semibold tracking-tight text-sware-fg group-hover:text-sware-brand transition-colors">
-              Browse all products
-            </span>
-            <span className="text-small-regular text-sware-muted">
-              Filter the full catalogue by category, option, price, and availability.
-            </span>
-          </LocalizedClientLink>
-        </div>
-      </section>
+      <Hero categories={categories ?? []} />
+      <AboutSection />
+      <HomeProducts
+        products={products}
+        categoryByProductId={categoryByProductId}
+      />
+      <FeaturesSection />
+      <ServiceTypesSection />
+      <BenefitsSection />
+      <FaqSection />
+      <TestimonialsSection previews={testimonialPreviews} />
+      <ClosingCtaSection />
     </>
   )
 }

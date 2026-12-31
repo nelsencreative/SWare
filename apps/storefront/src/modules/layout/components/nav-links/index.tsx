@@ -7,6 +7,8 @@ import { clx } from "@modules/common/components/ui"
 const LINKS = [
   { label: "Home", href: "/" },
   { label: "Store", href: "/store" },
+  { label: "SWare Hub", href: "/hub" },
+  { label: "Orders", href: "/account/orders" },
   { label: "Shipping", href: "/shipping" },
   { label: "Returns", href: "/returns" },
 ]

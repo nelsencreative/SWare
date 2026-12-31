@@ -12,5 +12,25 @@ module.exports = defineConfig({
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
     }
-  }
+  },
+  modules: [
+    {
+      resolve: "./src/modules/qris",
+    },
+    {
+      resolve: "./src/modules/cloud",
+    },
+    {
+      resolve: "./src/modules/hub",
+    },
+    {
+      resolve: "./src/modules/feedback",
+    },
+    {
+      resolve: "./src/modules/agent",
+    },
+    {
+      resolve: "./src/modules/snode",
+    },
+  ],
 })

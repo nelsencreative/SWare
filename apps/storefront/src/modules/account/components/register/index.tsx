@@ -7,6 +7,8 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { signup } from "@lib/data/customer"
+import { WHATSAPP_HELPER_TEXT } from "@lib/util/contact"
+import { Text } from "@modules/common/components/ui"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
@@ -24,7 +26,7 @@ const Register = ({ setCurrentView }: Props) => {
         Create a SWare account
       </h1>
       <p className="text-center text-base-regular text-sware-muted mb-4">
-        Create your SWare account to track orders and save addresses.
+        Buat akun SWare untuk melacak order dan menyimpan detail kontak.
       </p>
       {message?.state === "verification_required" && (
         <div
@@ -60,12 +62,27 @@ const Register = ({ setCurrentView }: Props) => {
             data-testid="email-input"
           />
           <Input
-            label="Phone"
+            label="No. Telp"
             name="phone"
             type="tel"
             autoComplete="tel"
             data-testid="phone-input"
           />
+          <div className="flex flex-col gap-y-2">
+            <Input
+              label="No. WhatsApp"
+              name="whatsapp"
+              type="tel"
+              autoComplete="tel"
+              data-testid="whatsapp-input"
+            />
+            <Text
+              className="txt-small text-sware-muted"
+              data-testid="whatsapp-helper-text"
+            >
+              {WHATSAPP_HELPER_TEXT}
+            </Text>
+          </div>
           <Input
             label="Password"
             name="password"

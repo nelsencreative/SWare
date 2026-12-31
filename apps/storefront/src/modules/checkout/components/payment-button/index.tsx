@@ -2,6 +2,7 @@
 
 import { isAdyen, isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
+import { getCartContact, isCartContactComplete } from "@lib/util/contact"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -20,12 +21,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
   "data-testid": dataTestId,
 }) => {
-  const notReady =
-    !cart ||
-    !cart.shipping_address ||
-    !cart.billing_address ||
-    !cart.email ||
-    (cart.shipping_methods?.length ?? 0) < 1
+  const notReady = !cart || !isCartContactComplete(cart)
 
   const paymentSession = cart.payment_collection?.payment_sessions?.[0]
 
@@ -66,9 +62,10 @@ const StripePaymentButton = ({
 }) => {
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { countryCode } = useParams()
 
   const onPaymentCompleted = async () => {
-    await placeOrder()
+    await placeOrder(undefined, countryCode as string)
       .catch((err) => {
         setErrorMessage(err.message)
       })
@@ -79,7 +76,7 @@ const StripePaymentButton = ({
 
   const stripe = useStripe()
   const elements = useElements()
-  const { countryCode } = useParams()
+  const contact = getCartContact(cart)
 
   const disabled = !stripe || !elements ? true : false
 
@@ -98,9 +95,12 @@ const StripePaymentButton = ({
           payment_method_data: {
             billing_details: {
               name:
-                cart.billing_address?.first_name +
-                " " +
-                cart.billing_address?.last_name,
+                cart.billing_address?.first_name ||
+                cart.billing_address?.last_name
+                  ? `${cart.billing_address?.first_name ?? ""} ${
+                      cart.billing_address?.last_name ?? ""
+                    }`.trim()
+                  : undefined,
               address: {
                 city: cart.billing_address?.city ?? undefined,
                 country: cart.billing_address?.country_code ?? undefined,
@@ -109,8 +109,8 @@ const StripePaymentButton = ({
                 postal_code: cart.billing_address?.postal_code ?? undefined,
                 state: cart.billing_address?.province ?? undefined,
               },
-              email: cart.email,
-              phone: cart.billing_address?.phone ?? undefined,
+              email: contact.email || undefined,
+              phone: contact.phone || undefined,
             },
           },
         },
@@ -173,9 +173,10 @@ const StripePaymentButton = ({
 const ManualTestPaymentButton = ({ notReady }: { notReady: boolean }) => {
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const { countryCode } = useParams()
 
   const onPaymentCompleted = async () => {
-    await placeOrder()
+    await placeOrder(undefined, countryCode as string)
       .catch((err) => {
         setErrorMessage(err.message)
       })

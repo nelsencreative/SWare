@@ -1,6 +1,7 @@
 "use client"
 
 import { Heading, Text, clx } from "@modules/common/components/ui"
+import { isCartContactComplete } from "@lib/util/contact"
 
 import PaymentButton from "../payment-button"
 import { useSearchParams } from "next/navigation"
@@ -16,8 +17,7 @@ const Review = ({ cart }: { cart: HttpTypes.StoreCart }) => {
   )
 
   const previousStepsCompleted =
-    cart.shipping_address &&
-    (cart.shipping_methods?.length ?? 0) > 0 &&
+    isCartContactComplete(cart) &&
     (cart.payment_collection || paidByGiftcard)
 
   return (

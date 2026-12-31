@@ -7,6 +7,10 @@ import { FetchError } from "@medusajs/js-sdk"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import {
+  normalizePhoneNumber,
+  validatePhoneNumber,
+} from "@lib/util/contact"
+import {
   getAuthHeaders,
   getCacheOptions,
   getCacheTag,
@@ -89,11 +93,25 @@ export async function signup(
   formData: FormData
 ): Promise<CustomerAuthState> {
   const password = formData.get("password") as string
+  const phoneRaw = String(formData.get("phone") ?? "")
+  const whatsappRaw = String(formData.get("whatsapp") ?? "")
+
+  const phoneError = validatePhoneNumber(phoneRaw, "No. Telp", false)
+  if (phoneError) {
+    return { state: "error", error: phoneError }
+  }
+
+  const whatsappError = validatePhoneNumber(whatsappRaw, "No. WhatsApp", false)
+  if (whatsappError) {
+    return { state: "error", error: whatsappError }
+  }
+
   const customerForm = {
     email: formData.get("email") as string,
     first_name: formData.get("first_name") as string,
     last_name: formData.get("last_name") as string,
-    phone: formData.get("phone") as string,
+    phone: normalizePhoneNumber(phoneRaw),
+    whatsapp_number: normalizePhoneNumber(whatsappRaw),
   }
 
   try {
@@ -201,7 +219,10 @@ async function completeLogin(
           email,
           first_name: pending?.first_name,
           last_name: pending?.last_name,
-          phone: pending?.phone,
+          phone: pending?.phone || null,
+          metadata: pending?.whatsapp_number
+            ? { whatsapp_number: pending.whatsapp_number }
+            : undefined,
         },
         {},
         { authorization: `Bearer ${token}` }

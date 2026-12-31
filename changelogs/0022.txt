@@ -1,0 +1,18 @@
+# CHANGELOG 0022
+Subtitle: SNode User Modal and Edit User Flow on the SNode Server Page
+Date & Time: 2026-12-28 16:30 WIB
+Task: Replace the inline Create User panel on the SNode Server owner section with a focused modal form, and add an Edit User modal so admins can update an existing SNode user's information.
+
+CHANGES:
+- apps/backend/src/modules/snode/utils/snode-api.ts: added `updateSNodeUser` (PATCH `/users/:id`); SNode user mapping now includes `language` and `timezone` when returned by the Application API.
+- apps/backend/src/api/admin/snode/users/[id]/route.ts: new authenticated `PATCH /admin/snode/users/:id` route validating email, username, optional password (min 8), optional IANA timezone, and locale before updating the SNode user.
+- apps/backend/src/api/admin/snode/users/route.ts: kept shared create validation local to the route module.
+- apps/backend/src/admin/lib/snode-api.ts: extended `SNodeUserOption` with language/timezone and added `updateSNodeUser`.
+- apps/backend/src/admin/components/snode/user-form-modal.tsx: new focused `FocusModal` form for create and edit (email, username, password with 8-character generator, timezone, language); edit keeps the password unchanged when blank and only sends timezone when the admin changes it.
+- apps/backend/src/admin/routes/snode/page.tsx: OwnerField now renders icon-only Create User and Edit User buttons that open the modal; the inline form and duplicated language/timezone constants were removed; both quick and manual forms refresh the overview after save.
+- STRUCTURE.md: documented the PATCH user route, the create/edit modal UI, and the new component file.
+
+VERIFICATION:
+- `npx tsc --noEmit -p tsconfig.json` and `npx tsc --noEmit -p src/admin/tsconfig.json` clean; `npm run lint` clean; `npm run build` succeeded.
+- Live API: created a test SNode user (id 8), updated email/username/password/timezone/language via PATCH, repeated PATCH without password/timezone (kept working), invalid email was rejected (`Email tidak valid.`), and the test user was deleted afterward.
+- Served admin bundle (`index-D4Y20SQ9.js`) contains `snode-user-modal`, `Edit User SNode`, and the timezone fallback label.

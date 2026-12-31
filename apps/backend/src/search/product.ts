@@ -46,7 +46,7 @@ const productFields = search.define({
   status: search.keyword().filterable().retrievable(false),
   sales_channel_ids: search.keyword().array().filterable().retrievable(false),
   title: search.text().searchable({ weight: 3 }).sortable().retrievable(),
-  description: search.text().searchable({ weight: 1 }),
+  description: search.text().searchable({ weight: 1 }).retrievable(),
   handle: search.keyword().retrievable(),
   // Returned on hits only: never filtered, sorted or faceted on.
   thumbnail: search.keyword().retrievable(),

@@ -1,0 +1,103 @@
+# CHANGELOG 0008
+Subtitle: SWare Hub Customer Pages, Navigation Shortcuts and Full Admin Project Configuration
+Date & Time: 2026-12-25 16:36 WIB
+Task: Add topbar (desktop) and side menu (mobile) tabs for Orders and SWare Hub, build the customer-facing SWare Hub project list and detail pages from the store product layout, and add complete Admin configuration (title, description, status, dates, links, icon, preview images) for the eight SWare projects.
+
+## NAVIGATION
+
+- `apps/storefront/src/modules/layout/components/nav-links/index.tsx`: desktop primary navigation now lists Home, Store, SWare Hub (`/hub`), Orders (`/account/orders`), Shipping, Returns.
+- `apps/storefront/src/modules/layout/components/side-menu/index.tsx`: mobile drawer now lists Home, Store, SWare Hub, Orders, Account, Cart, Shipping, Returns.
+
+## BACKEND HUB MODULE
+
+- New module `apps/backend/src/modules/hub/`:
+  - `models/hub-project.ts`: `HubProject` (`hub_project`) with name, unique slug, tagline, description, status, platform, release_label, release_date, link_url, link_name, features (json), sort_order, is_active, icon storage key/name/mime, archived_at.
+  - `models/hub-project-image.ts`: `HubProjectImage` (`hub_project_image`) with project_id, storage key, file name, mime type, size, sort_order.
+  - `service.ts`: `HubModuleService` (active project listing, project by id/slug, per-project and bulk image listing, create/update with image append, archive via soft delete + restore, image delete, slug helpers) plus `HUB_MODULE` constant.
+  - `utils/serialize.ts`: project/image serializers, feature normalization (array or newline string), URL factory so the same data can be shaped with admin or store media URLs.
+  - `migrations/Migration20261225073533.ts` (+ snapshot): creates `hub_project` (unique slug index, deleted_at index) and `hub_project_image` tables.
+- `apps/backend/medusa-config.ts`: registers `./src/modules/hub`.
+- `apps/backend/src/workflows/hub/hub-project-workflows.ts`: `createHubProjectWorkflow`, `updateHubProjectWorkflow` (lock + field/image compensation), `deleteHubProjectWorkflow` (archive + restore compensation).
+- `apps/backend/src/lib/storage.ts`: adds `hub-media` bucket.
+- `apps/backend/src/lib/file-validation.ts`: `MAX_HUB_ICON_SIZE` (5 MB), `MAX_HUB_IMAGE_SIZE` (10 MB), and `validateHubImage` (PNG/JPG/JPEG/WEBP, MIME match, magic-byte check).
+- `apps/backend/src/api/utils/upload.ts`: adds `multiFileUploadMiddleware` (multiple named fields, total file limit, size guard) and `getUploadedFiles`.
+- `apps/backend/src/types/multer.d.ts`: declares Multer `fields`.
+- `apps/backend/src/api/middlewares.ts`: applies the multi-field upload middleware to `POST /admin/hub/projects` and `POST /admin/hub/projects/:id`.
+
+## HUB ADMIN API
+
+- `apps/backend/src/api/admin/hub/utils.ts`: hub service resolver, media streaming, feature/optional text/date/boolean/number parsers, slugify.
+- `apps/backend/src/api/admin/hub/projects/route.ts`: `GET` (projects with icon/preview URLs) and `POST` (multipart create with icon + up to 10 previews, unique slug check, orphan storage cleanup on failure).
+- `apps/backend/src/api/admin/hub/projects/[id]/route.ts`: `GET`, `POST` (partial field updates, slug uniqueness, icon replace/remove, image append, `remove_image_ids`, storage cleanup), `DELETE` (archive via workflow).
+- `apps/backend/src/api/admin/hub/projects/[id]/icon/route.ts` and `[id]/images/[imageId]/route.ts`: authenticated media streaming.
+
+## HUB STORE API
+
+- `apps/backend/src/api/store/hub/utils.ts`: public service resolver + media streaming.
+- `apps/backend/src/api/store/hub/projects/route.ts`: active projects for the storefront list.
+- `apps/backend/src/api/store/hub/projects/[handle]/route.ts`: single project by slug; 404 when missing/archived/inactive.
+- `apps/backend/src/api/store/hub/projects/[handle]/icon/route.ts` and `[handle]/images/[imageId]/route.ts`: public media streaming.
+
+## HUB ADMIN UI
+
+- `apps/backend/src/admin/lib/hub-api.ts`: admin Hub types, status options, size limits, JSON fetch helper, XHR upload with progress, client image validation, byte/date formatters.
+- `apps/backend/src/admin/components/hub/hub-image-upload.tsx`: drag & drop / browse image field matching the Medusa upload pattern (single icon, multiple previews, remove, existing preview thumbnail).
+- `apps/backend/src/admin/components/hub/hub-project-form-modal.tsx`: full create/edit form (name with auto slug, tagline, description, status select, platform, release label/date, link URL/button name with `Go to {name}` hint, sort order, storefront visibility, features one-per-line, icon upload/replace/remove, multi preview upload, existing image removal toggle, upload progress, error display).
+- `apps/backend/src/admin/routes/hub/page.tsx`: `/app/hub` page with table (icon, name, slug, status badge, platform, release, order, visibility toggle, edit/delete), create button, delete prompt; responsive horizontal scroll on mobile.
+
+## HUB STOREFRONT
+
+- `apps/storefront/src/lib/data/hub.ts`: `StoreHubProject`/image types, `listHubProjects`, `retrieveHubProject`.
+- `apps/storefront/src/lib/util/hub.ts`: status label/tone mapping, release formatter, initials fallback, `Go to {link name}` label.
+- `apps/storefront/src/modules/hub/components/hub-project-card/index.tsx`: store-style card with 1:1 `.sware-hatch` diagonal media, app icon at 44% of the area (initials fallback), status badge, name, tagline, platform/release footer.
+- `apps/storefront/src/modules/hub/templates/hub-list-template.tsx`: hub header + `product-grid` list, empty state.
+- `apps/storefront/src/modules/hub/templates/hub-detail-template.tsx`: breadcrumb, 1:1 hatched icon panel, status badge, metadata rows (platform, release, status, link), description, feature list, horizontally scrollable preview gallery with fixed container height (width auto, object-contain) and `Go to {name}` button (disabled state without URL).
+- `apps/storefront/src/app/[countryCode]/(main)/hub/page.tsx` and `hub/[handle]/page.tsx`: pages with metadata/canonical, SoftwareApplication JSON-LD, 404 for unknown slugs.
+- `apps/storefront/src/app/api/hub-asset/icon/[handle]/route.ts` and `image/[handle]/[imageId]/route.ts`: storefront proxies that forward customer auth headers + publishable key to the backend media routes.
+
+## SEED
+
+- `apps/backend/src/migration-scripts/hub-projects.ts`: idempotent seed of the 8 projects (SKey, SLand, SNode, SGent, SBot, SLyst, SWallet, SDeck) with simplified Indonesian descriptions, statuses (Live / In Development), platforms, release labels, link names, feature lists and display order. Skipped when the slug already exists. Applied by `medusa db:migrate`.
+
+## FILES CHANGED
+
+- apps/backend/medusa-config.ts
+- apps/backend/src/api/middlewares.ts
+- apps/backend/src/api/utils/upload.ts
+- apps/backend/src/types/multer.d.ts
+- apps/backend/src/lib/{storage,file-validation}.ts
+- apps/backend/src/modules/hub/{index,service}.ts, models/{hub-project,hub-project-image,index}.ts, utils/serialize.ts, migrations/{Migration20261225073533.ts,.snapshot-hub.json}
+- apps/backend/src/workflows/hub/hub-project-workflows.ts
+- apps/backend/src/api/admin/hub/utils.ts, projects/route.ts, projects/[id]/{route,icon/route,images/[imageId]/route}.ts
+- apps/backend/src/api/store/hub/utils.ts, projects/route.ts, projects/[handle]/{route,icon/route,images/[imageId]/route}.ts
+- apps/backend/src/migration-scripts/hub-projects.ts
+- apps/backend/src/admin/lib/hub-api.ts
+- apps/backend/src/admin/components/hub/{hub-image-upload,hub-project-form-modal}.tsx
+- apps/backend/src/admin/routes/hub/page.tsx
+- apps/storefront/src/lib/data/hub.ts
+- apps/storefront/src/lib/util/hub.ts
+- apps/storefront/src/modules/hub/components/hub-project-card/index.tsx
+- apps/storefront/src/modules/hub/templates/{hub-list-template,hub-detail-template}.tsx
+- apps/storefront/src/app/[countryCode]/(main)/hub/{page.tsx,[handle]/page.tsx}
+- apps/storefront/src/app/api/hub-asset/{icon/[handle],image/[handle]/[imageId]}/route.ts
+- apps/storefront/src/modules/layout/components/{nav-links,side-menu}/index.tsx
+- STRUCTURE.md
+- changelogs/0008.txt
+
+## ACTUAL TESTS / RESULTS
+
+- `medusa db:generate hub` created `Migration20261225073533`; `medusa db:migrate` applied it and ran the hub seed (8 projects created, 0 existing).
+- Store API: `/store/hub/projects` returns the 8 seeded projects with status/platform/release; `/store/hub/projects/skey` returns the project; unknown slug returns 404. Storefront `/dk/hub` rendered 8 project cards, `/dk/hub/skey` rendered title, description, features and `Go to SKey`, `/dk/hub/unknown-project` returned 404.
+- Admin API (authenticated): create with icon + 2 preview images returned 200 with icon URL and image URLs; icon stream returned `image/png` 1487 bytes; update with `remove_image_ids` removed the given image (count 1 -> 0); appended image added a new row; `DELETE` archived the test project and test media was cleaned up.
+- Storefront proxies: `/api/hub-asset/icon/hub-uma` and `/api/hub-asset/image/hub-uma/<id>` streamed PNG bytes (200) for an existing project.
+- Builds: `npm run build --workspace @dtc/backend` (backend + admin frontend) passed and compiled the SWare Hub admin page into `.medusa/server/public/admin`; `npm run build --workspace @dtc/storefront` passed and lists `/[countryCode]/hub`, `/[countryCode]/hub/[handle]`, `/api/hub-asset/*`.
+- Lint: `npm run lint --workspace @dtc/backend` reports no issues; storefront ESLint on the new/changed files reports no errors. `npx tsc --noEmit` for backend and admin passes; storefront reports only the two pre-existing `SearchClient` type errors.
+- No automated spec test suites exist; none executed.
+
+## NOTES / RISKS
+
+- Icons and preview images are intentionally placeholders: seeded projects have no files, and the storefront falls back to initials inside the hatched 1:1 panel until an admin uploads an icon.
+- New media is stored under `.sware-storage/hub-media` (or `SWARE_STORAGE_DIR`); production needs a persistent volume or object storage, otherwise binaries are lost while DB rows remain.
+- `link_url` is empty for seeded projects, so the `Go to {name}` button renders as a disabled placeholder until the admin fills the URL.
+- Storefront hub pages are dynamic (no `force-static`) so admin edits appear without a rebuild; the store API does not cache media responses beyond a 5-minute `Cache-Control` header.
+- STRUCTURE.md was updated to describe the QRIS/cloud/hub modules, new routes, admin pages, storage model and env var `SWARE_STORAGE_DIR`.

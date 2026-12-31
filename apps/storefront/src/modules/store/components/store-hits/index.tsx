@@ -16,6 +16,7 @@ import HitPrice, { HitPricing } from "./price"
 type ProductHit = Hit<
   {
     title: string | null
+    description?: string | null
     handle: string | null
     thumbnail: string | null
   } & HitPricing
@@ -89,6 +90,7 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
                 <ProductCard
                   href={`/products/${hit.handle}`}
                   title={hit.title ?? ""}
+                  description={hit.description ?? ""}
                   media={
                     <Thumbnail thumbnail={hit.thumbnail} size="full" />
                   }

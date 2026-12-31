@@ -1,0 +1,112 @@
+# CHANGELOG 0004
+Subtitle: Customer Contact Fields, Digital Checkout Cleanup, Admin Notes and Marquee Hardening
+Date & Time: 2026-12-25 04:13 WIB
+Task: Add distinct No. Telp and No. WhatsApp contact fields across checkout/account/orders/Admin, remove physical shipping/address UI from the digital-only checkout flow, allow customer-visible Admin notes for every QRIS status, remove the temporary "Harga sementara" badge, and harden homepage marquee clipping/seamless looping.
+
+## CUSTOMER CONTACT
+
+- Added shared contact util `apps/storefront/src/lib/util/contact.ts`:
+  - No. Telp stored in Medusa native `customer.phone`.
+  - No. WhatsApp stored separately in `customer.metadata.whatsapp_number`.
+  - Order/cart snapshot stored in `cart.metadata.customer_phone` / `customer_whatsapp` copied to `order.metadata` on order placement.
+  - Trims/normalizes separators; converts `08...` / `628...` to `+62...`; accepts `+` international numbers (7–15 digits); does not overwrite phone with WhatsApp.
+  - Exact helper text: `Pastikan Nomor WhatsApp aktif dan dapat dihubungi`.
+- Checkout Contact step now shows Email, No. Telp, No. WhatsApp (controlled fields; persisted across validation errors), exact helper under WhatsApp, Indonesian validation messages; saves cart metadata and syncs logged-in customer profile; prefills from customer profile/cart metadata.
+- Account profile edits No. Telp + No. WhatsApp with helper/validation; register form collects both; overview shows contact values; account nav/profile billing-address/address page removed (addresses route redirects to account).
+- Admin order detail now has `order-customer-contact-widget` in `order.details.side.after` showing Email, No. Telp, No. WhatsApp from order metadata snapshot with customer/legacy-address fallback.
+- Customer order details shows contact snapshot when present.
+
+## DIGITAL CHECKOUT / SHIPPING REMOVAL
+
+- Checkout flow is now Contact -> Payment -> Review only; removed shipping address/method/delivery step, shipping option fetching, Digital Delivery notice, and physical address selection from rendered checkout.
+- Removed shipping rows from cart totals and order summary; subtotal label no longer mentions shipping.
+- Payment/Review/PaymentButton readiness depends on complete contact metadata (email + phone + whatsapp) and payment session, not shipping data.
+- Stripe billing contact uses checkout email/phone contact snapshot instead of shipping/billing phone.
+- Digital order details no longer render Delivery/shipping section; legacy orders with historical address/method data still render retained snapshots.
+- Account `/account/addresses` route redirects to `/account`; no address nav links remain.
+- Preserved all historical order/customer/address tables and snapshots; no schema drops or data deletion. Backend order placement without shipping data was already supported and re-verified.
+- Removed unused `src/lib/util/cart.ts` (`cartRequiresShipping`) and `src/modules/checkout/components/digital-delivery/index.tsx`.
+
+## ADMIN NOTES (CUSTOMER-VISIBLE)
+
+- Added nullable `admin_note` column to `qris_payment` via model update + generated migration `Migration20261224204618.ts`; applied with `npx medusa db:migrate`.
+- Added `updateAdminNote` service method, `updateQrisPaymentNoteWorkflow` (same `qris-order-<id>` lock key as status updates, trim/validate max 1000, compensation), validator + `POST /admin/qris/orders/:order_id/note`, route returns payment/history.
+- Status-only updates never touch `admin_note`; note updates allowed for PENDING/CONFIRMED/CANCELED/EXPIRED/REJECTED; explicit `note: null` clears.
+- Admin QRIS widget now always shows current admin note + editable textarea + Save note and explicit Hapus catatan buttons, independent of status/rejection field; loading/success/error toasts; status update also persists a changed non-empty note but never clears on status-only changes.
+- Store QRIS API returns `admin_note`; customer order details `QrisPayment` displays `Catatan dari Admin` distinctly for any status, hidden when empty; no internal-only comments exposed.
+
+## "HARGA SEMENTARA" INVESTIGATION
+
+- Source found: temporary SWare UI badge added in previous digital-catalog task, driven solely by product metadata `pricing_status=placeholder`; not a Medusa feature and not used by backend/payment/pricing logic.
+- Removed badge from home product cards (`ServiceProductCard`) and product detail (`ProductPrice`). Actual product prices, currency behavior, and internal seed metadata were not changed.
+
+## MARQUEE FIX / HARDENING
+
+- Added explicit CSS boundary `.sware-marquee` (`width:100%; max-width:100%; overflow:hidden; contain:paint`), `.sware-marquee-track` (`display:flex; width:max-content`), and `.sware-marquee-group` (`flex-shrink:0; width:max-content`) so transforms/duplicated tracks stay clipped within each section; no global overflow-x hidden, no 100vw calculations.
+- Kept two equal duplicated groups with `translate3d(-50%)` seam; hover/focus pause; reduced-motion disables animation, hides duplicate group, and allows internal overflow-x auto only.
+- Verified no document horizontal overflow at 320/375/390/768/1024/1440 px, both marquees animating with `sware-marquee`, equal group widths, and reduced-motion behavior.
+
+## FILES CHANGED
+
+- apps/backend/src/modules/qris/models/qris-payment.ts
+- apps/backend/src/modules/qris/constants.ts
+- apps/backend/src/modules/qris/service.ts
+- apps/backend/src/modules/qris/migrations/Migration20261224204618.ts
+- apps/backend/src/modules/qris/migrations/.snapshot-qris.json
+- apps/backend/src/api/admin/qris/validators.ts
+- apps/backend/src/api/admin/qris/orders/[order_id]/note/route.ts
+- apps/backend/src/api/store/qris/orders/[order_id]/route.ts
+- apps/backend/src/api/middlewares.ts
+- apps/backend/src/workflows/qris/update-qris-payment-note.ts
+- apps/backend/src/admin/lib/qris-api.ts
+- apps/backend/src/admin/widgets/order-qris-widget.tsx
+- apps/backend/src/admin/widgets/order-customer-contact-widget.tsx
+- apps/storefront/src/lib/util/contact.ts
+- apps/storefront/src/lib/data/cookies.ts
+- apps/storefront/src/lib/data/cart.ts
+- apps/storefront/src/lib/data/customer.ts
+- apps/storefront/src/lib/data/orders.ts
+- apps/storefront/src/lib/util/qris.ts
+- apps/storefront/src/modules/checkout/components/addresses/index.tsx
+- apps/storefront/src/modules/checkout/templates/checkout-form/index.tsx
+- apps/storefront/src/modules/checkout/components/payment/index.tsx
+- apps/storefront/src/modules/checkout/components/review/index.tsx
+- apps/storefront/src/modules/checkout/components/payment-button/index.tsx
+- apps/storefront/src/modules/checkout/components/customer-note/index.tsx (placeholder copy)
+- apps/storefront/src/modules/checkout/components/digital-delivery/index.tsx (deleted)
+- apps/storefront/src/lib/util/cart.ts (deleted)
+- apps/storefront/src/modules/cart/templates/summary.tsx
+- apps/storefront/src/modules/common/components/cart-totals/index.tsx
+- apps/storefront/src/modules/order/components/order-summary/index.tsx
+- apps/storefront/src/modules/order/components/shipping-details/index.tsx
+- apps/storefront/src/modules/order/templates/order-details-template.tsx
+- apps/storefront/src/modules/order/components/order-details/index.tsx
+- apps/storefront/src/modules/order/components/qris-payment/index.tsx
+- apps/storefront/src/modules/account/components/profile-phone/index.tsx
+- apps/storefront/src/modules/account/components/register/index.tsx
+- apps/storefront/src/modules/account/components/account-nav/index.tsx
+- apps/storefront/src/modules/account/components/overview/index.tsx
+- apps/storefront/src/modules/account/components/account-info/index.tsx
+- apps/storefront/src/app/[countryCode]/(main)/account/@dashboard/profile/page.tsx
+- apps/storefront/src/app/[countryCode]/(main)/account/@dashboard/addresses/page.tsx
+- apps/storefront/src/modules/products/components/product-price/index.tsx
+- apps/storefront/src/modules/home/components/cards/service-product-card.tsx
+- apps/storefront/src/styles/globals.css
+- STRUCTURE.md
+- changelogs/0004.txt
+
+## ACTUAL TESTS / RESULTS
+
+- Migration applied; `qris_payment.admin_note` column exists (text null); existing QRIS/customer/order data preserved.
+- Contact step headless test: No. Telp/No. WhatsApp fields + exact helper present, no shipping field; `0812-3456-7890` / `+62 812 9999 8888` -> cart metadata `+6281234567890` / `+6281299998888`; redirect to payment step.
+- Authenticated checkout test: prefill from customer profile; invalid `bukan-nomor` rejected with `No. Telp tidak valid...`; valid `0813 2222 3333` saved to cart metadata and synced to `customer.phone`; WhatsApp kept separate.
+- Profile UI test: both fields displayed/edited with exact helper; saved to `customer.phone` and `customer.metadata.whatsapp_number`; success feedback shown.
+- Full interactive checkout (Contact -> QRIS Payment -> Review -> Place order) succeeded; order created with `metadata.customer_phone`/`customer_whatsapp`, `shipping_address_id=null`, `billing_address_id=null`, no shipping method/address; QRIS payment flow remained functional.
+- Legacy order with historical address still renders its Delivery snapshot; new digital order renders no Delivery section.
+- Admin notes API: note create on PENDING, CONFIRMED, CANCELED, EXPIRED, REJECTED all 200; status-only update preserved previous note; explicit `null` clear worked; store API returned note; customer order detail showed note when present and hid container after clear.
+- Price badge: `Harga sementara` no longer present in homepage/product/store rendered HTML; prices/currencies unchanged.
+- Marquee: all six widths pass `scrollWidth <= clientWidth`; marquee computed overflow hidden; both tracks animate `sware-marquee`; duplicate group widths equal; reduced-motion animation none + duplicate hidden.
+- Typecheck: backend tsc, admin tsc, and modified storefront files pass (pre-existing storefront SearchClient errors remain outside changed files).
+- Lint: modified backend files clean; modified storefront files clean except pre-existing cart.ts stub errors and pre-existing setState-in-effect warnings (profile-phone follows existing pattern).
+- Builds: backend and storefront builds executed (see final report for results).
+- Automated tests: repository contains no spec test suites; none executed.

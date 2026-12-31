@@ -1,0 +1,59 @@
+# CHANGELOG 0009
+Subtitle: Customer Testimonials, Need Help Reports, Public Testimoni Page, Admin Testimoni/Report Pages and Completed Order Status
+Date & Time: 2026-12-26 07:35 WIB
+Task: Add a testimonial flow for completed orders (customer form, public Testimoni page, home preview, admin reply/delete), add a reusable Need Help report flow (order detail, home, footer, product) with an admin Report page and customer-visible statuses, and add the admin QRIS "Completed" status while keeping Cloud Storage downloads available after Confirmed -> Completed.
+
+CHANGES:
+- apps/backend/src/modules/qris/models/qris-payment.ts: added `COMPLETED` status enum value and nullable `completed_at` timestamp.
+- apps/backend/src/modules/qris/constants.ts: added `COMPLETED` to statuses/transitions (`CONFIRMED -> COMPLETED`, terminal) and timestamp field map.
+- apps/backend/src/modules/qris/service.ts: added `completed_at` type field and revert handling for `COMPLETED`.
+- apps/backend/src/modules/qris/utils/serialize.ts: exposes `completed_at` in payment payloads.
+- apps/backend/src/workflows/qris/steps.ts: workflow update data includes `completed_at`.
+- apps/backend/src/api/admin/qris/validators.ts: admin status enum now accepts `COMPLETED`.
+- apps/backend/src/api/admin/qris/orders/[order_id]/status/route.ts: response type includes `COMPLETED`.
+- apps/backend/src/api/store/qris/utils/downloads.ts: Cloud Storage download eligibility now accepts payment status `CONFIRMED` or `COMPLETED`.
+- apps/backend/src/modules/qris/migrations/Migration20261225223349.ts (+ snapshot): adds `completed_at` column and updates `qris_payment_status_check` to allow `COMPLETED`.
+- apps/backend/medusa-config.ts: registers the new `feedback` module.
+- apps/backend/src/modules/feedback/models/testimonial.ts: new `Testimonial` model (unique `order_id`, customer id/name, rating, message, admin reply text/author/timestamp).
+- apps/backend/src/modules/feedback/models/help-report.ts: new `HelpReport` model (customer/order refs, customer name, message, source, status enum pending/confirmed/completed).
+- apps/backend/src/modules/feedback/models/index.ts, index.ts, service.ts: module wiring, `FEEDBACK_MODULE`, service helpers for testimonial-by-order, newest lists, and customer report filtering.
+- apps/backend/src/modules/feedback/utils/serialize.ts: testimonial (optional reply/customer fields) and help report serializers.
+- apps/backend/src/modules/feedback/migrations/Migration20261225223400.ts (+ snapshot): creates `testimonial` and `help_report` tables with unique testimonial order index.
+- apps/backend/src/workflows/feedback/feedback-workflows.ts: create/reply/delete testimonial workflows and create/update-status help report workflows with compensations.
+- apps/backend/src/api/store/feedback/utils.ts: feedback service resolver, actor id, customer profile name resolver, order ownership lookup.
+- apps/backend/src/api/store/testimonials/route.ts: public list (with admin replies) and authenticated create (owner + QRIS `COMPLETED` + one-per-order checks, validation).
+- apps/backend/src/api/store/testimonials/preview/route.ts: public limited preview list omitting admin reply fields.
+- apps/backend/src/api/store/testimonials/order/[order_id]/route.ts: optional-auth order testimonial lookup with ownership check.
+- apps/backend/src/api/store/help-reports/route.ts: optional-auth create (guest fallback name `Guest`, source allowlist, optional order ownership check) and customer-only list filtered by `order_id`.
+- apps/backend/src/api/admin/testimonials/route.ts: admin list with all testimonial fields.
+- apps/backend/src/api/admin/testimonials/[id]/reply/route.ts: save/clear admin reply with admin name from `getAdminActor` and reply timestamp.
+- apps/backend/src/api/admin/testimonials/[id]/route.ts: admin-only delete via workflow.
+- apps/backend/src/api/admin/help-reports/route.ts: admin list of reports.
+- apps/backend/src/api/admin/help-reports/[id]/status/route.ts: admin status update (pending/confirmed/completed) via workflow.
+- apps/backend/src/api/middlewares.ts: required customer auth for `POST /store/testimonials`; optional customer auth for order testimonial lookup and help-report GET/POST.
+- apps/backend/src/admin/lib/qris-api.ts: admin QRIS types include `COMPLETED` and `completed_at`.
+- apps/backend/src/admin/widgets/order-qris-widget.tsx: admin status select/badge/label now includes Completed; note/status-note handling includes Completed; shows completed timestamp.
+- apps/backend/src/admin/lib/feedback-api.ts: admin feedback API types, fetch helper, report statuses, date/source formatters.
+- apps/backend/src/admin/routes/testimoni/page.tsx: new `/app/testimoni` page listing testimonials with reply modal and delete prompt.
+- apps/backend/src/admin/routes/reports/page.tsx: new `/app/reports` page listing reports (username, message, source, date) with status selector.
+- apps/storefront/src/lib/util/qris.ts: store QRIS types include `COMPLETED` and `completed_at`.
+- apps/storefront/src/lib/util/feedback.ts: testimonial/preview/report types, date formatter, report status label helper.
+- apps/storefront/src/lib/data/feedback.ts: server actions/reads for public testimonials, previews, order testimonial, testimonial submit, order help reports, help report submit.
+- apps/storefront/src/modules/order/components/qris-payment/index.tsx: status meta and timeline include Completed.
+- apps/storefront/src/modules/order/components/testimonial-section/index.tsx: new completed-order testimonial form (name, rating button dropdown 1-5, textarea, submit, read-only submitted card with admin reply) plus Need Help toggle.
+- apps/storefront/src/modules/order/components/order-help-reports/index.tsx: new order detail report list with Pending/Confirmed/Completed badges.
+- apps/storefront/src/modules/common/components/need-help/index.tsx: new reusable Need Help toggle with single textarea and submit.
+- apps/storefront/src/modules/order/templates/order-details-template.tsx and apps/storefront/src/app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx: load/submit testimonial + help reports and render testimonial section, Need Help and report list.
+- apps/storefront/src/modules/testimonials/components/testimonial-list-card/index.tsx and templates/testimonials-template.tsx: public Testimoni cards (one per row, no avatars) with nested admin reply card and empty state.
+- apps/storefront/src/app/[countryCode]/(main)/testimoni/page.tsx: new `/testimoni` page.
+- apps/storefront/src/modules/home/components/testimonials-section/index.tsx and apps/storefront/src/app/[countryCode]/(main)/page.tsx: home uses real `/store/testimonials/preview` data (up to 6 cards, no admin replies) with existing demo fallback; links to `/testimoni`.
+- apps/storefront/src/modules/home/components/closing-cta-section/index.tsx, modules/layout/templates/footer/index.tsx, modules/products/templates/index.tsx: added Need Help placements (home, footer, product).
+- apps/storefront/src/modules/layout/components/side-menu/index.tsx: added Testimoni menu entry; footer support links include Testimoni.
+- STRUCTURE.md: documented Completed status, feedback module/APIs/workflows/admin pages, Testimoni/Need Help routes/components, migrations and limitations.
+- changelogs/0009.txt: this changelog.
+
+TESTS:
+- Generated QRIS migration and feedback migration via `npx medusa db:generate`; renamed the feedback migration to a unique timestamp after detecting a migration-name collision with the QRIS migration; `npx medusa db:migrate` applied both (tables verified via a temporary `medusa exec` service script, removed afterward).
+- Backend typecheck (`npx tsc --noEmit`) passes; admin typecheck passes; storefront typecheck reports only the two pre-existing SearchClient errors. Targeted ESLint on new backend/storefront files is clean; backend `medusa build` (including admin frontend) and storefront `next build` succeed.
+- Runtime API tests with a real customer order (created via Store API cart with eligible Bot WhatsApp V1 variant, advanced PENDING -> CONFIRMED -> COMPLETED via admin API): testimonial create on COMPLETED (200), duplicate rejected (409), unauth create rejected (401/403), public list, preview omits admin reply, order lookup, admin reply stores admin name, public list shows reply, preview still hides reply, admin delete; help report create sets pending + customer name (email fallback when no profile name), admin status update to completed, customer list shows status, guest list empty; downloads endpoint returns 200 for COMPLETED and a newly uploaded eligible test Cloud file streamed 200 bytes as customer on the COMPLETED order.
+- Storefront runtime: `/dk/testimoni` renders (empty state and earlier populated state with admin reply, no avatar), home and product pages render Need Help toggles, order detail page (with customer cookie) on a COMPLETED order renders Testimoni form, Need Help, and Digital Downloads section. Test testimonials/reports/cloud test file were deleted/archived/cleaned afterward; test orders remain in local dev DB.

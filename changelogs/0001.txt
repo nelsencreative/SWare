@@ -1,0 +1,18 @@
+# CHANGELOG 0001
+Subtitle: Project-Wide Changelog System Setup
+Date & Time: 2026-12-24 05:40 WIB
+Task: Establish a permanent sequential task changelog system and add the mandatory changelog policy to project agent instructions.
+
+CHANGES:
+
+- changelogs/
+  Created root-level changelogs directory for sequential completed-task logs.
+
+- changelogs/0001.txt
+  Created initial changelog documenting the changelog system setup.
+
+- AGENTS.md
+  Added the MANDATORY CHANGELOG POLICY section defining required reads, sequential four-digit .txt naming, one changelog per completed task, English content format, WIB timestamp, accurate changed-file list, verification, prohibited overwrites/reuse, task-type coverage, analysis-only exemption, and the mandatory completion condition.
+
+- STRUCTURE.md
+  Documented the new root-level changelogs/ directory in the project overview and verified directory tree.

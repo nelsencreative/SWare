@@ -8,7 +8,12 @@ type ShippingDetailsProps = {
   order: HttpTypes.StoreOrder
 }
 
+// Retained only for historical orders that contain legacy address/shipping data.
 const ShippingDetails = ({ order }: ShippingDetailsProps) => {
+  if (!order.shipping_address && !(order.shipping_methods?.length ?? 0)) {
+    return null
+  }
+
   return (
     <div>
       <Heading level="h2" className="flex flex-row text-3xl-regular my-6">

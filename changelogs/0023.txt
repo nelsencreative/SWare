@@ -1,0 +1,17 @@
+# CHANGELOG 0023
+Subtitle: Vercel, Supabase, and Cloudflare Deployment Guide
+Date & Time: 2026-12-31 09:04 WIB
+Task: Document a complete production deployment path for SWare covering the Vercel-hosted storefront, a Node.js-hosted Medusa backend and admin, Supabase PostgreSQL with RLS hardening, Cloudflare DNS for sware.me and admin.sware.me, persistent upload storage, migration steps, verification, and troubleshooting.
+
+CHANGES:
+- DEPLOY-VERCEL.md: new deployment guide in Indonesian covering:
+  - component feasibility: storefront on Vercel, backend/admin on Railway/Render/Fly/VPS or Medusa Cloud, Supabase PostgreSQL, and the local filesystem upload constraint.
+  - Supabase project setup, session pooler connection string rules, IPv4/direct connection notes, RLS/revoke SQL, migrations/seeds, admin user creation, and backup guidance.
+  - backend/admin environment variables, production build from `.medusa/server`, pre-deploy migrations, persistent volume storage, custom domain, optional worker/Redis path, and publishable key setup.
+  - Vercel project settings for the Next.js storefront in the monorepo, required `NEXT_PUBLIC_*` variables, domain records, and SWare-specific Vercel caveats (5 MB QRIS proof upload vs 4.5 MB body limit, streaming downloads, UCP idempotency cache).
+  - Cloudflare nameserver decision, DNS record table for apex, www, and admin, proxy/SSL rules, deployment order, end-to-end verification checklist, and troubleshooting matrix.
+- STRUCTURE.md: listed `DEPLOY-VERCEL.md` under project docs.
+
+VERIFICATION:
+- DEPLOY-VERCEL.md exists, is readable (389 lines), UTF-8 without BOM.
+- Content reviewed against current repo config (`medusa-config.ts`, `.env.template`, `src/lib/storage.ts`, upload limits, jobs, storefront config) and official Medusa, Supabase, and Vercel documentation.

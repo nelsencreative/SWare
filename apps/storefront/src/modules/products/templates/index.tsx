@@ -8,6 +8,7 @@ import ProductOnboardingCta from "@modules/products/components/product-onboardin
 import ProductTabs from "@modules/products/components/product-tabs"
 import RelatedProducts from "@modules/products/components/related-products"
 import ProductInfo from "@modules/products/templates/product-info"
+import NeedHelp from "@modules/common/components/need-help"
 import SkeletonRelatedProducts from "@modules/skeletons/templates/skeleton-related-products"
 import { notFound } from "next/navigation"
 
@@ -53,6 +54,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <ProductOnboardingCta />
             <ProductActions product={product} region={region} />
             <ProductTabs product={product} />
+            <NeedHelp source="product" />
           </div>
         </div>
       </div>

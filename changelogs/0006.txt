@@ -1,0 +1,104 @@
+# CHANGELOG 0006
+Subtitle: Payment Proof, Cloud Storage, Protected Downloads, Auto Cart Redirect and Checkout Mobile Fix
+Date & Time: 2026-12-25 10:42 WIB
+Task: Add customer payment-proof upload and confirmation + Admin proof lightbox, build Admin Cloud Storage with eligible products/blocked users/activity history/protected downloads, integrate confirmed-order Digital Downloads, auto-redirect Add to Cart, and fix mobile checkout review layout.
+
+## PAYMENT PROOF
+
+- Customer order detail `QrisPayment` now has Payment Proof section right after QRIS (only while PENDING):
+  - Upload/Replace image button (`JPG/JPEG/PNG/WEBP`, max 5 MB) with client + backend MIME/extension/magic-byte/size validation, immediate persisted upload, preview image, Replace/Remove before confirmation, success/error feedback.
+  - `Already Paid` confirm button requires uploaded proof; calls `POST /store/qris/orders/:order_id/confirm`; stores `payment_confirmation_at` idempotently; duplicate calls return existing confirmation; locked after confirmation; uploads/deletes rejected after confirmation or non-PENDING status.
+- QrisPayment schema fields via migration `Migration20261225001720.ts`: `payment_proof_key`, `payment_proof_name`, `payment_proof_mime`, `payment_proof_size`, `payment_proof_uploaded_at`, `payment_confirmation_at`.
+- Store routes: `GET/POST/DELETE /store/qris/orders/:order_id/proof`, `POST /store/qris/orders/:order_id/confirm`; Next proxy `/api/payment-proof/[orderId]` supports streaming preview/upload/delete with customer auth forwarding.
+- Admin: `GET /admin/qris/orders/:order_id/proof` protected stream; QRIS widget shows customer confirmation time + proof info + `See Proof` button only when proof exists; `See Proof` opens FocusModal lightbox with blurred backdrop, proportional image bounded below viewport with margins, and Close button.
+- Storage keys never returned to Store/Admin payment JSON; payment service responses sanitized with `has_payment_proof` + proof metadata only.
+
+## CLOUD STORAGE (ADMIN)
+
+- New custom module `src/modules/cloud/` + migration `Migration20261225001738.ts`: `cloud_file`, `cloud_file_product` (unique file+product), `cloud_file_blocked_customer` (unique file+customer), `cloud_file_history` (JSON snapshots + actor + action + timestamps).
+- Models/service: metadata auto fields (`name_file`, `size`, `format`, `mime_type`, `upload_at`, `is_active`, `archived_at`), relations, history snapshots, compensation helpers.
+- New Admin page `/app/cloud-storage` ("Cloud Storage"):
+  - Title/subtitle, Upload button, table columns name/name_file/version/size/format/product_eligible/upload_at/is_active Switch/blocked_user/Actions (Edit/Delete), Activity History table below.
+  - Upload/Edit FocusModal form: required name/version/product_eligible/is_active, drag & drop + Browse, file info preview, client validation, XHR upload progress, success/error toast; optional re-upload on edit with automatic `name_file/size/format/upload_at` update.
+  - Reusable `EntitySelectorModal` visual multi-select with Checkbox, search, product thumbnail when available, real `/admin/products` and `/admin/customers` data, Confirm button.
+  - Delete uses Prompt confirmation and soft delete/archive so order/history consistency is preserved.
+- Admin APIs: `GET/POST /admin/cloud/files`, `POST/DELETE /admin/cloud/files/:id`, `POST /admin/cloud/files/:id/status`, `GET /admin/cloud/files/:id/download`; multipart middleware (max 50 MB, allowlisted formats, blocked executable/script/SVG/HTML extensions, MIME/extension/magic validation); persistent protected storage under repo `.sware-storage/` (`SWARE_STORAGE_DIR` override), random UUID keys, path-traversal guard; original filenames sanitized.
+- Activity History logged for upload, edit, reupload, delete, is_active, product_eligible, blocked_user with actor email/name (admin user lookup), before/after values, timestamps; persisted in PostgreSQL and returned with file list.
+
+## DIGITAL DOWNLOADS / ACCESS CONTROL
+
+- Store APIs: `GET /store/qris/orders/:order_id/downloads` returns eligible active files + blocked flag; `GET /store/qris/orders/:order_id/downloads/:file_id` streams attachment with `Content-Disposition` after re-checking every request: order access/ownership (guest order-ID capability preserved, logged-in mismatch denied), QRIS status `CONFIRMED`, active/non-archived file, purchased-product eligibility, and blocked-customer check.
+- Blocked direct download returns exact message `Sorry you are blocked, contact admin for help`; customer order detail shows message in `Digital Downloads`; files appear only when confirmed; inactive/archived/not-purchased files denied; duplicate eligible products/items deduped by file ID.
+- Next proxy `/api/cloud-download/[orderId]/[fileId]` forwards customer auth and streams backend download; storage keys/internal paths never exposed.
+- Order details page fetches downloads and renders `DigitalDownloads` (name, version, format, size, Download button).
+
+## AUTO REDIRECT CART
+
+- Product detail `ProductActions` now guards double-click with ref, shows error feedback on failure, and redirects to `/{countryCode}/cart` only after successful add.
+- Added reusable `QuickAddToCartButton` used on homepage service product cards and product cards via `ProductPreview`; same guard/error/redirect behavior.
+
+## CHECKOUT MOBILE FIX
+
+- Payment review summary restructured: mobile stacks Payment method then Payment details/QRIS instruction with vertical spacing; desktop uses side-by-side flex layout. No overlap at 375 px; no desktop regression at 1440 px.
+
+## FILES CHANGED
+
+Backend:
+- apps/backend/medusa-config.ts (registers cloud module)
+- apps/backend/src/lib/{storage,file-validation}.ts
+- apps/backend/src/types/multer.d.ts
+- apps/backend/src/api/utils/{upload,actor}.ts
+- apps/backend/src/modules/cloud/** (index, service, models, utils, migrations)
+- apps/backend/src/modules/qris/{models/qris-payment,constants,service,utils/serialize}.ts
+- apps/backend/src/modules/qris/migrations/{Migration20261225001720.ts,.snapshot-qris.json}
+- apps/backend/src/workflows/cloud/cloud-file-workflows.ts
+- apps/backend/src/workflows/qris/update-qris-payment-proof.ts
+- apps/backend/src/api/admin/cloud/** (utils, validators, files routes)
+- apps/backend/src/api/admin/qris/orders/[order_id]/{route,status/route,status note/route,proof/route}.ts
+- apps/backend/src/api/store/qris/orders/[order_id]/{route,proof/route,confirm/route,downloads/route,downloads/[file_id]/route}.ts
+- apps/backend/src/api/store/qris/utils/downloads.ts
+- apps/backend/src/api/middlewares.ts
+- apps/backend/src/admin/lib/{qris-api,cloud-api}.ts
+- apps/backend/src/admin/widgets/order-qris-widget.tsx
+- apps/backend/src/admin/routes/cloud-storage/page.tsx
+- apps/backend/src/admin/components/cloud-storage/{entity-selector-modal,file-form-modal}.tsx
+- .gitignore (.sware-storage/ ignored)
+- STRUCTURE.md
+
+Storefront:
+- apps/storefront/src/lib/util/{qris,downloads}.ts
+- apps/storefront/src/lib/data/qris.ts
+- apps/storefront/src/app/api/payment-proof/[orderId]/route.ts
+- apps/storefront/src/app/api/cloud-download/[orderId]/[fileId]/route.ts
+- apps/storefront/src/modules/order/components/qris-payment/index.tsx
+- apps/storefront/src/modules/order/components/digital-downloads/index.tsx
+- apps/storefront/src/modules/order/templates/order-details-template.tsx
+- apps/storefront/src/app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx
+- apps/storefront/src/modules/products/components/quick-add-to-cart/index.tsx
+- apps/storefront/src/modules/products/components/product-actions/index.tsx
+- apps/storefront/src/modules/products/components/product-card/index.tsx
+- apps/storefront/src/modules/products/components/product-preview/index.tsx
+- apps/storefront/src/modules/home/components/cards/service-product-card.tsx
+- apps/storefront/src/modules/checkout/components/payment/index.tsx
+
+## ACTUAL TESTS / RESULTS
+
+- Migrations applied (qris proof columns + 4 cloud tables); verified PostgreSQL columns/tables.
+- Payment Proof API/UI: 1x1 PNG upload 200 persisted (`has_payment_proof=true`, name saved); >5 MB rejected 400; text file rejected 400; confirm 200 with timestamp; duplicate confirm returns same timestamp + `already_confirmed=true`; Store/Admin proof image GET 200 `image/png`; another logged-in customer gets 404; admin payment JSON omits `payment_proof_key`; headless storefront upload set file input -> preview + success + `Already Paid` appeared, click confirm -> confirmation timestamp + buttons locked; headless Admin `See Proof` opened image modal and Close hid it.
+- Cloud Storage API: create ZIP metadata auto (name_file/size/format), edit metadata/relations, reupload updated name_file/size/upload_at and logged reupload, toggle is_active, block/unblock, soft delete; activity history persisted with actor name and before/after for upload/edit/reupload/is_active/product_eligible/blocked_user/delete.
+- Cloud access: confirmed order + eligible active file listed and downloaded with attachment; wrong product file denied; inactive file hidden list and download 404; blocked customer direct download returned exact message; pending order list empty and direct download denied; soft-deleted file no longer listed.
+- Digital Downloads storefront SSR: active file rendered name + Download button; blocked customer rendered blocked message; inactive file not rendered.
+- Admin UI headless: `/app/cloud-storage` rendered heading/Upload/Activity History; Upload modal fields/dropzone; product selector listed 8 real products + Confirm; QRIS order widget rendered See Proof and modal image/Close. Full cloud create/edit/reupload/toggle/delete/history verified through Admin API.
+- Auto redirect headless: triple-click Add to Cart from product detail landed on `/dk/cart` with exactly one item/quantity 1 and no error (CART (1), €10.00 subtotal).
+- Checkout mobile: at 375 px Payment method and Payment details stacked without overlap (method top 607 bottom 629, details top 676, no horizontal overflow); desktop 1440 px side-by-side without overlap.
+- Typecheck: backend tsc + admin tsc pass; modified storefront files tsc pass (pre-existing SearchClient errors unchanged).
+- Lint: backend build lint clean; modified storefront files clean except pre-existing warnings in payment/product-actions effects.
+- Builds: `npm run build --workspace @dtc/backend` passes; `npm run build --workspace @dtc/storefront` passes.
+- No automated spec test suites exist in repo; none executed.
+
+## OWNER CONFIGURATION / RISKS
+
+- Storage defaults to local `.sware-storage/` persistent disk; production should configure `SWARE_STORAGE_DIR` to a persistent volume or replace with object storage. Physical archived file bytes are retained after soft delete for history consistency.
+- Guest order-ID capability remains the guest access model for proof/download pages; logged-in customer/order mismatch is denied. Admin endpoints require admin authentication.
+- Allowed Cloud Storage formats: zip, 7z, tar, gz, tgz, pdf, txt, md, json, csv, docx, xlsx, pptx, png, jpg, jpeg, webp, mp4 (max 50 MB). Payment proof: jpg/jpeg/png/webp max 5 MB.
+- Automated digital delivery still based on order status CONFIRMED + product eligibility; no order-file snapshot table (eligibility is dynamic by eligible products, so changing product_eligible affects old and new orders as required).

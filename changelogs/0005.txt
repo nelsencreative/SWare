@@ -1,0 +1,46 @@
+# CHANGELOG 0005
+Subtitle: Admin Status-Change Notes for Canceled, Confirmed and Rejected Orders
+Date & Time: 2026-12-25 05:14 WIB
+Task: Fix Admin order note UX so the admin can provide a customer-visible note when changing order/payment status to Canceled, Confirmed, or Rejected, persist it via backend/database, and show it on customer order details.
+
+## CHANGES
+
+- apps/backend/src/api/admin/qris/validators.ts
+  Added optional `admin_note` (max 1000, nullable) to `AdminUpdateQrisPaymentStatusBody`.
+
+- apps/backend/src/api/admin/qris/orders/[order_id]/status/route.ts
+  Passes optional `admin_note` from the status update request into `updateQrisPaymentStatusWorkflow`.
+
+- apps/backend/src/workflows/qris/steps.ts
+  Extended `QrisTransitionInput` with `admin_note`. Transition step now validates/trims non-empty `admin_note`, persists it in the same conditional status update, and includes previous admin note in compensation data. Empty/omitted `admin_note` preserves existing note. Rejected reason behavior unchanged (`rejection_note`).
+
+- apps/backend/src/modules/qris/service.ts
+  Extended `revertTransition` with optional `previousAdminNote` so workflow compensation restores `admin_note` if a later side effect fails.
+
+- apps/backend/src/admin/widgets/order-qris-widget.tsx
+  Added status-context note field (`status-admin-note-textarea`) shown when selected status is Confirmed or Canceled; value is sent as `admin_note` together with the status update. Kept required rejection-reason field for Rejected (`status-rejection-note-textarea`). Kept existing general customer note editor and explicit clear action. Status-only updates without a new status note preserve existing note.
+
+- STRUCTURE.md
+  Updated admin status/note behavior documentation.
+
+- changelogs/0005.txt
+  This changelog.
+
+- No database migration required: `qris_payment.admin_note` already exists from migration `Migration20261224204618.ts`.
+
+- Storefront unchanged: `QrisPayment` order detail already renders `admin_note` as "Catatan dari Admin" for any status and `rejection_note` for Rejected.
+
+## ACTUAL TESTS / RESULTS
+
+- Backend tsc + admin tsc pass; backend eslint on changed files clean.
+- `npm run build --workspace @dtc/backend` passes (backend + Admin frontend).
+- API status+note tests:
+  - CANCELED with `admin_note: "Catatan admin saat Canceled"` -> DB status CANCELED, admin_note saved, rejection_note null; Store API returns note; customer detail page displays note.
+  - CONFIRMED with `admin_note: "Catatan admin saat Confirmed"` -> DB status CONFIRMED, admin_note saved; Store API returns note; customer detail page displays note.
+  - REJECTED with `reason: "Alasan penolakan admin"` -> status REJECTED, rejection_note saved; customer detail page displays rejection note (existing behavior retained).
+  - Set note via note API before CONFIRMED status update without admin_note -> existing admin_note preserved.
+- Headless Admin UI tests (real browser against `http://localhost:9000/app`):
+  - Selecting Confirmed shows `status-admin-note-textarea`; entering note and clicking Update status saved CONFIRMED + `admin_note` to DB and widget showed active note.
+  - Selecting Canceled shows `status-admin-note-textarea`; entering note and clicking Update status saved CANCELED + `admin_note` to DB; customer detail page displayed note.
+  - Selecting Rejected shows `status-rejection-note-textarea`; entering reason and clicking Update status saved REJECTED + `rejection_note`; customer detail page displayed rejection note.
+- No unrelated flows changed; no data/customer/order deleted; no schema changes in this task.

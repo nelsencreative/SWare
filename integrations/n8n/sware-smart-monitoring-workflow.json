@@ -1,0 +1,752 @@
+{
+  "name": "SWare Smart Monitoring",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 00 · ENTRY & ROUTER\nSatu pintu masuk: **POST /webhook/sware** (response langsung 200).\n\n`Classify Request` menentukan `kind` dari payload/header:\n- **telegram** - update bot Telegram (header `X-Telegram-Bot-Api-Secret-Token` cocok).\n- **monitoring** - event Smart Monitoring dari backend (`source: \"monitoring\"`, header `X-SWare-Secret`).\n- **sync** - snapshot dashboard dari backend (`source: \"sync\"`, header `X-SWare-Secret`).\nRequest tanpa secret yang benar otomatis jatuh ke `Ignore Unauthorized`.\n\nRouter berupa rantai IF: Telegram Request? -> Monitoring Request? -> Sync Request?",
+        "height": 1180,
+        "width": 700,
+        "color": "#7C3AED"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000001",
+      "name": "00 - Entry and Router Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 01 · TELEGRAM ADMIN AGENT (/ask, /plan, /product, /help)\n`/ask` dan `/plan` memanggil AI dengan API key + base URL + model yang sama dengan Agent Overview.\n`/product` deterministik dari snapshot (total, ON/OFF, top 3).\nHanya `telegram_chat_id` admin (fallback 6967537825) yang dilayani.",
+        "height": 820,
+        "width": 2460,
+        "color": "#2563EB"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000002",
+      "name": "01 - Telegram Agent Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -740
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 02 · SMART MONITORING\nEvent backend -> pesan Telegram + tombol aksi inline.\n`Build Monitoring Message` memetakan `telegram_text`, `parse_mode`, `action_url`.",
+        "height": 300,
+        "width": 820,
+        "color": "#DC2626"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000003",
+      "name": "02 - Smart Monitoring Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 03 · DASHBOARD SNAPSHOT SYNC\nSnapshot dashboard lengkap dari backend disimpan di workflow static data (`dashboard`).\nBackend job `telegram-snapshot-sync` mengirim tiap 5 menit; manual: POST `/admin/agent/telegram/sync`.",
+        "height": 280,
+        "width": 820,
+        "color": "#059669"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000004",
+      "name": "03 - Snapshot Sync Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sware",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000101",
+      "name": "SWare Unified Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "8c4d5e6f-7a8b-4c9d-9e0f-000000000111",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "﻿const body = $json.body || {};\nconst source = String($json.source || \"\");\nconst secretHeader = String(\n  ($json.headers && ($json.headers[\"x-sware-secret\"] || $json.headers[\"X-SWare-Secret\"])) || \"\"\n);\nconst telegramSecret = String(\n  ($json.headers &&\n    ($json.headers[\"x-telegram-bot-api-secret-token\"] ||\n      $json.headers[\"X-Telegram-Bot-Api-Secret-Token\"])) || \"\"\n);\n\nconst syncSecret = String(\"__SWARE_N8N_SYNC_SECRET__\");\nconst tgSecret = String(\"__TELEGRAM_WEBHOOK_SECRET__\");\n\nconst hasTelegramUpdate =\n  body.update_id != null ||\n  Boolean(body.message && body.message.chat) ||\n  Boolean(body.edited_message && body.edited_message.chat) ||\n  Boolean(body.channel_post && body.channel_post.chat);\nconst hasMonitoringEvent =\n  Boolean(body.event) || Boolean(body.event_type) || Boolean(body.severity);\nconst hasSnapshot = Boolean(body.product_summary) || Boolean(body.dashboard);\n\nlet kind = \"unknown\";\nlet authorized = false;\nlet reason = \"\";\n\nif (source === \"telegram\" || hasTelegramUpdate) {\n  kind = \"telegram\";\n  authorized = Boolean(tgSecret) && telegramSecret === tgSecret;\n  reason = authorized ? \"\" : \"secret Telegram tidak cocok\";\n} else if (source === \"monitoring\" || hasMonitoringEvent) {\n  kind = \"monitoring\";\n  authorized = Boolean(syncSecret) && secretHeader === syncSecret;\n  reason = authorized ? \"\" : \"secret monitoring tidak cocok\";\n} else if (source === \"sync\" || hasSnapshot) {\n  kind = \"sync\";\n  authorized = Boolean(syncSecret) && secretHeader === syncSecret;\n  reason = authorized ? \"\" : \"secret sync tidak cocok\";\n}\n\nreturn [\n  {\n    json: {\n      kind,\n      authorized,\n      reason,\n      payload: body,\n    },\n  },\n];\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000102",
+      "name": "Classify Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100000",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "telegram",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100001",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000103",
+      "name": "Telegram Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100000",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "monitoring",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100001",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000104",
+      "name": "Monitoring Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100000",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "sync",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100001",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000105",
+      "name": "Sync Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        620
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000106",
+      "name": "Ignore Unauthorized",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        820,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $json;\nconst store = $getWorkflowStaticData(\"global\");\nconst snapshot = store.dashboard || {};\nconst body = item.payload || (($json.body) || {});\nconst message = body.message || body.edited_message || body.channel_post || {};\nconst text = String(message.text || \"\").trim();\nconst chatId = message.chat && message.chat.id != null ? String(message.chat.id) : \"\";\nconst expectedChatId = String(snapshot.admin_chat_id || \"6967537825\");\nconst authorized = Boolean(chatId) && chatId === expectedChatId;\n\nlet command = \"help\";\nlet prompt = \"\";\nlet rawCommand = \"\";\nlet botUsername = null;\n\nif (text) {\n  if (text.startsWith(\"/\")) {\n    const cleaned = text.replace(/^\\/+/, \"\");\n    const match = cleaned.match(/^([A-Za-z0-9_]+)(?:@([A-Za-z0-9_]+))?(?:\\s+([\\s\\S]*))?$/);\n    rawCommand = match ? match[1].toLowerCase() : \"\";\n    prompt = match && match[3] ? match[3].trim() : \"\";\n    botUsername = match && match[2] ? match[2] : null;\n    if (rawCommand === \"ask\") {\n      command = prompt ? \"ask\" : \"help\";\n    } else if (rawCommand === \"plan\") {\n      command = \"plan\";\n    } else if (rawCommand === \"product\") {\n      command = \"product\";\n    } else {\n      command = \"help\";\n    }\n  } else {\n    command = \"ask\";\n    prompt = text;\n  }\n}\n\nconst route =\n  command === \"product\" ? \"product\" : command === \"ask\" || command === \"plan\" ? \"ai\" : \"help\";\n\nreturn [\n  {\n    json: {\n      kind: \"telegram\",\n      chat_id: chatId,\n      user_id: message.from && message.from.id != null ? String(message.from.id) : \"\",\n      username: message.from ? message.from.username || \"\" : \"\",\n      command,\n      raw_command: rawCommand,\n      prompt,\n      route,\n      authorized,\n      text,\n      bot_username: botUsername,\n    },\n  },\n];\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000201",
+      "name": "Parse Telegram Command",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100000",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000202",
+      "name": "Admin Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100000",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "product",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000203",
+      "name": "Product Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000100000",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "ai",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000204",
+      "name": "AI Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $json;\nconst store = $getWorkflowStaticData(\"global\");\nconst snapshot = store.dashboard || {};\nconst data = snapshot.dashboard || {};\nconst paths = snapshot.admin_paths || [];\nconst adminPathBlock = paths\n  .map((path) => `- ${path.label}: ${path.path} (${path.description})`)\n  .join(\"\\n\");\n\nconst escapeRegExp = (value) =>\n  String(value).replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\");\nconst selectedSkills = (snapshot.skills || []).filter((skill) => {\n  if (!skill || !skill.name) return false;\n  const pattern = new RegExp(\n    `(^|[^A-Za-z0-9_-])${escapeRegExp(skill.name)}\\\\.md(?=$|[^A-Za-z0-9_-])`,\n    \"i\"\n  );\n  return pattern.test(`${item.prompt || \"\"} ${item.text || \"\"}`);\n});\nconst skillsBlock = selectedSkills.length\n  ? selectedSkills\n      .map(\n        (skill) =>\n          `### ${String(skill.name).toUpperCase()}.md - ${skill.title}\\n${skill.content}`\n      )\n      .join(\"\\n\\n\")\n  : \"(Tidak ada skill yang dipilih.)\";\n\nconst baseInstructions =\n  snapshot.system_instructions || \"Anda adalah SWare Admin Telegram Agent.\";\nconst now = new Intl.DateTimeFormat(\"id-ID\", {\n  timeZone: \"Asia/Jakarta\",\n  dateStyle: \"full\",\n  timeStyle: \"short\",\n}).format(new Date());\n\nconst planBlock =\n  item.command === \"plan\"\n    ? `## Mode PLAN\nPengguna meminta rencana ke depan. Susun laporan rencana yang dapat dieksekusi berdasarkan snapshot dashboard:\n1. Ringkasan kondisi toko (produk, pendapatan, order, testimoni, laporan).\n2. Temuan utama dan prioritas masalah.\n3. Rencana aksi bertahap: 0-7 hari, 8-30 hari, 31-90 hari.\n4. Target dan indikator keberhasilan yang terukur.\n5. Risiko dan mitigasi.\nFokus utama: produk, overview/pendapatan, order, testimoni, dan operasional toko. Gunakan angka nyata dari snapshot. Jangan mengarang data.`\n    : `## Mode ASK\nJawab pertanyaan admin secara langsung, akurat, dan berbasis snapshot dashboard.`;\n\nlet dataJson = JSON.stringify(data);\nif (dataJson.length > 140000) {\n  dataJson = dataJson.slice(0, 140000) + \"\\n...[snapshot dipotong karena terlalu panjang]\";\n}\n\nconst systemPrompt = `${baseInstructions}\n\n## Peran dan Batas\nAnda adalah SWare Admin Telegram Agent dengan akses baca menyeluruh ke data dashboard admin SWare: produk, kategori, opsi, stok, customer, order, pembayaran QRIS, testimoni, laporan Need Help, Cloud Storage, SWare Hub, analytics/overview, dan konfigurasi automation non-rahasia.\n- Jawab ringkas dan langsung ke inti, dalam Bahasa Indonesia.\n- Jangan mengarang data. Jika data tidak ada di snapshot, katakan tidak tersedia.\n- Jangan pernah menampilkan API key, secret, password, atau kredensial lain.\n- Anda hanya membaca dan menganalisis; jangan mengklaim telah mengubah data.\n- Format balasan untuk Telegram: teks polos yang rapi, bullet \"- \", tanpa tabel, tanpa heading markdown, tanpa emoji.\n\n## Halaman Admin yang Tersedia\n${adminPathBlock || \"(Tidak ada data halaman admin.)\"}\n\n## Quick Actions\nJika jawaban berkaitan dengan halaman admin di atas, tambahkan di baris paling akhir:\nACTIONS: [{\"label\":\"Products\",\"path\":\"/app/products\"}]\nGunakan hanya path dari daftar halaman admin (atau detail /app/products/:id, /app/orders/:id, /app/customers/:id jika ada ID di data). Maksimal 4 aksi. Jangan menaruh ACTIONS di tengah jawaban. Baris ACTIONS akan diubah menjadi tombol Telegram.\n\n## Skills Aktif untuk Pesan Ini\n${skillsBlock}\n\n${planBlock}\n\n## Waktu Sekarang\n${now} WIB\n\n## Snapshot Database (JSON)\n${dataJson}`;\n\nconst userPrompt =\n  item.command === \"plan\"\n    ? `Buat rencana untuk toko SWare.${\n        item.prompt ? ` Fokus topik: ${item.prompt}` : \" Fokus: produk, overview, pendapatan, order, testimoni, dan laporan.\"\n      }`\n    : item.prompt;\n\nreturn [\n  {\n    json: {\n      kind: \"ai\",\n      chat_id: item.chat_id,\n      command: item.command,\n      endpoint: snapshot.ai_endpoint || \"https://9router.nelsencreative.com/v1/chat/completions\",\n      model: snapshot.ai_model || \"nelsen-ai\",\n      temperature: item.command === \"plan\" ? 0.3 : 0.25,\n      max_tokens: item.command === \"plan\" ? 2200 : 1400,\n      messages: [\n        { role: \"system\", content: systemPrompt },\n        { role: \"user\", content: userPrompt },\n      ],\n    },\n  },\n];\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000205",
+      "name": "Build AI Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.endpoint }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SWARE_AGENT_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $json.model, messages: $json.messages, temperature: $json.temperature, max_tokens: $json.max_tokens, stream: false }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000206",
+      "name": "SWare AI Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        -460
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const response = $json;\nconst chatId = $(\"Build AI Request\").first().json.chat_id || \"\";\nconst store = $getWorkflowStaticData(\"global\");\nconst snapshot = store.dashboard || {};\nconst adminUrl = String(snapshot.admin_url || \"http://lvh.me:9000\").replace(/\\/+$/, \"\");\n\nconst splitText = (value, limit = 3900) => {\n  const chunks = [];\n  let rest = String(value || \"\").trim();\n  while (rest.length > limit) {\n    let cut = rest.lastIndexOf(\"\\n\", limit);\n    if (cut < limit * 0.5) cut = rest.lastIndexOf(\" \", limit);\n    if (cut <= 0) cut = limit;\n    chunks.push(rest.slice(0, cut).trim());\n    rest = rest.slice(cut).trim();\n  }\n  if (rest) chunks.push(rest);\n  return chunks.length ? chunks : [\"(kosong)\"];\n};\n\nconst toPlainText = (value) =>\n  String(value || \"\")\n    .replace(/\\*\\*([^*]+)\\*\\*/g, \"$1\")\n    .replace(/__([^_]+)__/g, \"$1\")\n    .replace(/`([^`]+)`/g, \"$1\")\n    .replace(/^#{1,6}\\s+/gm, \"\")\n    .replace(/^\\s*[-*]\\s+/gm, \"- \")\n    .trim();\n\nlet text = \"\";\nif (response.error) {\n  text = \"Maaf, agent AI gagal merespons. Periksa API key, base URL, dan model di Automation atau coba lagi.\";\n} else {\n  const content =\n    response.choices && response.choices[0] && response.choices[0].message\n      ? response.choices[0].message.content\n      : \"\";\n  if (typeof content === \"string\") {\n    text = content.trim();\n  } else if (Array.isArray(content)) {\n    text = content\n      .map((part) => (part && part.type === \"text\" ? part.text || \"\" : \"\"))\n      .join(\"\")\n      .trim();\n  }\n}\nif (!text) text = \"Maaf, agent AI tidak memberikan jawaban. Coba lagi.\";\n\nlet actions = [];\nconst markerIndex = text.lastIndexOf(\"ACTIONS:\");\nif (markerIndex >= 0) {\n  const tail = text.slice(markerIndex);\n  const match = tail.match(/ACTIONS:\\s*(\\[[\\s\\S]*\\])/i);\n  if (match) {\n    try {\n      const parsedActions = JSON.parse(match[1]);\n      if (Array.isArray(parsedActions)) {\n        const seen = new Set();\n        for (const action of parsedActions) {\n          if (!action || typeof action !== \"object\") continue;\n          const label = String(action.label || \"\").trim().slice(0, 40);\n          const path = String(action.path || \"\").trim();\n          if (!label || !path.startsWith(\"/app\") || seen.has(path)) continue;\n          seen.add(path);\n          actions.push({ label, path });\n          if (actions.length >= 4) break;\n        }\n      }\n    } catch {\n      actions = [];\n    }\n    text = text.slice(0, markerIndex).trimEnd();\n  }\n}\n\ntext = toPlainText(text) || \"Maaf, agent AI tidak memberikan jawaban.\";\nconst actionRows = actions.map((action) => [\n  { text: action.label, url: `${adminUrl}${action.path}` },\n]);\nconst replyMarkup = actionRows.length ? { inline_keyboard: actionRows } : undefined;\nconst chunks = splitText(text);\n\nreturn chunks.map((chunk, index) => ({\n  json: {\n    chat_id: chatId,\n    text: chunk,\n    reply_markup: index === chunks.length - 1 && replyMarkup ? replyMarkup : undefined,\n  },\n}));\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000207",
+      "name": "Format AI Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2520,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $json;\nconst store = $getWorkflowStaticData(\"global\");\nconst snapshot = store.dashboard || {};\nconst summary = snapshot.product_summary || {};\nconst adminUrl = String(snapshot.admin_url || \"http://lvh.me:9000\").replace(/\\/+$/, \"\");\n\nconst splitText = (value, limit = 3900) => {\n  const chunks = [];\n  let rest = String(value || \"\").trim();\n  while (rest.length > limit) {\n    let cut = rest.lastIndexOf(\"\\n\", limit);\n    if (cut < limit * 0.5) cut = rest.lastIndexOf(\" \", limit);\n    if (cut <= 0) cut = limit;\n    chunks.push(rest.slice(0, cut).trim());\n    rest = rest.slice(cut).trim();\n  }\n  if (rest) chunks.push(rest);\n  return chunks.length ? chunks : [\"(kosong)\"];\n};\n\nconst report =\n  summary.report_text ||\n  \"Data produk belum tersedia. Jalankan sinkronisasi snapshot dari dashboard Automation/agent.\";\nconst chunks = splitText(report);\nconst replyMarkup = {\n  inline_keyboard: [[\n    { text: \"Products\", url: `${adminUrl}/app/products` },\n    { text: \"Overview\", url: `${adminUrl}/app/overview` },\n  ]],\n};\n\nreturn chunks.map((chunk, index) => ({\n  json: {\n    chat_id: item.chat_id,\n    text: chunk,\n    reply_markup: index === chunks.length - 1 ? replyMarkup : undefined,\n  },\n}));\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000208",
+      "name": "Build Product Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $json;\nlet text = `SWare Admin Telegram Agent\n\nCommand yang tersedia:\n- /ask <pertanyaan> - tanya data dashboard (produk, pendapatan, order, testimoni, laporan, dll).\n- /plan [fokus] - susun rencana/laporan ke depan berdasarkan data toko.\n- /product - total produk, daftar produk ON/OFF, dan top 3 produk terlaris.\n- /help - tampilkan bantuan ini.\n\nKirim teks biasa juga akan diproses seperti /ask.\nContoh:\n/ask Berapa pendapatan bulan ini dan bagaimana stok produk?\n/plan Fokus optimasi produk dan testimoni\n/product`;\n\nif (item.raw_command === \"ask\" && !item.prompt) {\n  text = `Tulis pertanyaan setelah command.\nContoh: /ask Berapa total produk dan pendapatan hari ini?`;\n}\n\nreturn [{ json: { chat_id: item.chat_id, text } }];\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000209",
+      "name": "Build Help Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $json;\nreturn [\n  {\n    json: {\n      chat_id: item.chat_id,\n      text: \"Akses ditolak. Bot ini hanya dapat digunakan oleh admin SWare.\",\n    },\n  },\n];\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000210",
+      "name": "Build Denied Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({ chat_id: $json.chat_id, text: $json.text, disable_web_page_preview: true }, ($json.reply_markup && Object.keys($json.reply_markup).length ? { reply_markup: $json.reply_markup } : {}))) }}",
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000211",
+      "name": "Telegram Send Agent Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2820,
+        -340
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "﻿const body = $json.payload || $json.body || {};\nconst severity = String(body.severity || \"info\").toLowerCase();\nconst title = String(body.title || \"Laporan Monitoring\");\nconst text = String(body.telegram_text || body.message || \"\").trim();\nconst label = String(body.action_label || \"Buka Dashboard\");\nconst url = String(body.action_url || \"\");\nconst chatId = String(body.chat_id || \"__SWARE_TELEGRAM_CHAT_ID__\" || \"6967537825\");\nconst parseMode = String(body.parse_mode || \"Markdown\");\n\nconst replyMarkup =\n  url && url.startsWith(\"http\")\n    ? { inline_keyboard: [[{ text: label, url }]] }\n    : undefined;\n\nreturn [\n  {\n    json: {\n      chat_id: chatId,\n      severity,\n      text: text || `*${severity.toUpperCase()}: ${title}*`,\n      parse_mode: parseMode,\n      reply_markup: replyMarkup,\n    },\n  },\n];\n\r\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000301",
+      "name": "Build Monitoring Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({ chat_id: $json.chat_id, text: $json.text, parse_mode: $json.parse_mode, disable_web_page_preview: true }, ($json.reply_markup && Object.keys($json.reply_markup).length ? { reply_markup: $json.reply_markup } : {}))) }}",
+        "options": {}
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000302",
+      "name": "Telegram Send Monitoring",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const body = $json.payload || $json.body || {};\nif (!body.dashboard || !body.product_summary) {\n  throw new Error(\"Payload snapshot dashboard tidak valid.\");\n}\nconst store = $getWorkflowStaticData(\"global\");\nstore.dashboard = body;\nstore.synced_at = new Date().toISOString();\nreturn [\n  {\n    json: {\n      ok: true,\n      synced_at: store.synced_at,\n      products: body.product_summary.total,\n    },\n  },\n];\n"
+      },
+      "id": "8c4d5e6f-7a8b-4c9d-9e0f-000000000401",
+      "name": "Save Dashboard Snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        660
+      ]
+    }
+  ],
+  "connections": {
+    "SWare Unified Webhook": {
+      "main": [
+        [
+          {
+            "node": "Classify Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Request": {
+      "main": [
+        [
+          {
+            "node": "Telegram Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Request?": {
+      "main": [
+        [
+          {
+            "node": "Parse Telegram Command",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Monitoring Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monitoring Request?": {
+      "main": [
+        [
+          {
+            "node": "Build Monitoring Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sync Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Request?": {
+      "main": [
+        [
+          {
+            "node": "Save Dashboard Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Telegram Command": {
+      "main": [
+        [
+          {
+            "node": "Admin Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Admin Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Product Command?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Denied Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Command?": {
+      "main": [
+        [
+          {
+            "node": "Build Product Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Command?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Command?": {
+      "main": [
+        [
+          {
+            "node": "Build AI Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Help Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Request": {
+      "main": [
+        [
+          {
+            "node": "SWare AI Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SWare AI Chat": {
+      "main": [
+        [
+          {
+            "node": "Format AI Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format AI Reply": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Agent Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Product Reply": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Agent Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Help Reply": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Agent Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Denied Reply": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Agent Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Monitoring Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Monitoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "pinData": {},
+  "versionId": "8c4d5e6f-7a8b-4c9d-9e0f-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

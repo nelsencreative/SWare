@@ -1,0 +1,180 @@
+# CHANGELOG 0002
+Subtitle: Manual QRIS Payment System, Payment Management & IDR Currency Support
+Date & Time: 2026-12-24 09:17 WIB
+Task: Implement manual QRIS payment selection using the Medusa system payment provider, custom QRIS payment/settings/history persistence, automatic expiration, Admin settings and order widgets, customer notes, order confirmation and details payment flow, QRIS SVG generation, and Indonesian Rupiah region support.
+
+CHANGES:
+
+- .gitignore
+  Removed the `changelogs` ignore rule so mandatory changelog files remain trackable.
+
+- STRUCTURE.md
+  Documented the QRIS module, models, workflows, hooks, scheduled job, APIs, Admin extensions, storefront QRIS/note flow, IDR region seed, dependencies, and limitations.
+
+- package-lock.json
+  Updated lockfile as a side effect of installing backend QR dependencies.
+
+- apps/backend/package.json
+  Added `qrcode` and `@types/qrcode` dependencies.
+
+- apps/backend/medusa-config.ts
+  Registered the custom `qris` module.
+
+- apps/backend/src/modules/qris/constants.ts
+  Added QRIS statuses, transitions, actor types, default payload, timeout limits, note limits, and manual provider id constants.
+
+- apps/backend/src/modules/qris/index.ts
+  Exported the `qris` Medusa module bound to `QrisModuleService`.
+
+- apps/backend/src/modules/qris/service.ts
+  Added service methods for idempotent settings seeding/updates, idempotent payment creation, conditional status transitions, compensation/revert support, and payment history.
+
+- apps/backend/src/modules/qris/models/qris-payment.ts
+  Added `QrisPayment` model with unique order id, status enum, amount/currency/payload snapshots, notes, timestamps, and status/expiry index.
+
+- apps/backend/src/modules/qris/models/qris-settings.ts
+  Added singleton `QrisSettings` model with timeout and default payload.
+
+- apps/backend/src/modules/qris/models/qris-payment-history.ts
+  Added `QrisPaymentHistory` audit model.
+
+- apps/backend/src/modules/qris/models/index.ts
+  Exported QRIS models.
+
+- apps/backend/src/modules/qris/utils/qris-payload.ts
+  Added QRIS EMVCo TLV parsing, CRC16 validation, required tag validation, and QR encoder validation.
+
+- apps/backend/src/modules/qris/utils/qris-svg.ts
+  Added matrix-to-SVG QR generation with transparent background, `currentColor` foreground, crisp edges, and quiet zone.
+
+- apps/backend/src/modules/qris/utils/create-qris-payment.ts
+  Added order-placement QRIS payment creation for manual provider orders with settings/order snapshots and customer-note validation.
+
+- apps/backend/src/modules/qris/migrations/.snapshot-qris.json
+  Added generated module migration snapshot created by `medusa db:generate qris`.
+
+- apps/backend/src/modules/qris/migrations/Migration20261224012501.ts
+  Added generated PostgreSQL migration for `qris_payment`, `qris_settings`, and `qris_payment_history` tables, indexes, and unique order id index.
+
+- apps/backend/src/workflows/qris/steps.ts
+  Added transition validation step with compensation and order payment-state step.
+
+- apps/backend/src/workflows/qris/create-qris-payment.ts
+  Added QRIS payment creation workflow.
+
+- apps/backend/src/workflows/qris/update-qris-payment-status.ts
+  Added lock-protected status update workflow with payment capture/mark-paid and native order cancellation side effects.
+
+- apps/backend/src/workflows/qris/expire-qris-payment.ts
+  Added lock-protected overdue payment expiration workflow with native order cancellation.
+
+- apps/backend/src/workflows/qris/update-qris-settings.ts
+  Added settings update workflow.
+
+- apps/backend/src/workflows/hooks/qris-order-created.ts
+  Added `completeCartWorkflow.hooks.orderCreated` hook creating QRIS payment records.
+
+- apps/backend/src/workflows/hooks/qris-order-canceled.ts
+  Added `cancelOrderWorkflow.hooks.orderCanceled` hook syncing pending QRIS payments to CANCELED.
+
+- apps/backend/src/jobs/expire-qris-payments.ts
+  Added every-minute scheduled job expiring overdue PENDING QRIS payments.
+
+- apps/backend/src/migration-scripts/qris-settings.ts
+  Added idempotent QRIS settings seed migration script.
+
+- apps/backend/src/migration-scripts/indonesia-idr.ts
+  Added idempotent IDR currency, Indonesia region, tax region, fulfillment geo zone, and explicit-rate IDR price seed script.
+
+- apps/backend/src/api/middlewares.ts
+  Added QRIS body validation and optional customer auth middleware entries.
+
+- apps/backend/src/api/admin/qris/validators.ts
+  Added Zod validators for QRIS settings, preview, and status updates.
+
+- apps/backend/src/api/admin/qris/settings/route.ts
+  Added authenticated QRIS settings GET/POST routes with payload validation and SVG preview.
+
+- apps/backend/src/api/admin/qris/settings/preview/route.ts
+  Added QRIS payload validation and SVG preview route.
+
+- apps/backend/src/api/admin/qris/orders/[order_id]/route.ts
+  Added Admin order QRIS payment/history retrieval with expiry check.
+
+- apps/backend/src/api/admin/qris/orders/[order_id]/status/route.ts
+  Added Admin QRIS status update route with expiry check and workflow execution.
+
+- apps/backend/src/api/store/qris/config/route.ts
+  Added safe storefront QRIS configuration endpoint.
+
+- apps/backend/src/api/store/qris/orders/[order_id]/route.ts
+  Added customer-safe QRIS payment retrieval with expiry check and generated SVG.
+
+- apps/backend/src/api/store/qris/orders/[order_id]/cancel/route.ts
+  Added customer QRIS/order cancellation route.
+
+- apps/backend/src/api/store/qris/utils/authorize-order.ts
+  Added order lookup and authenticated customer/order ownership check helper.
+
+- apps/backend/src/admin/lib/qris-api.ts
+  Added Admin fetch helper, QRIS types, and WIB date formatting helper.
+
+- apps/backend/src/admin/routes/settings/qris/page.tsx
+  Added Admin QRIS settings page with timeout input, payload textarea, validation/preview, SVG preview, and save.
+
+- apps/backend/src/admin/widgets/order-qris-widget.tsx
+  Added Admin order detail QRIS widget with status/notes/timestamps, status update control, rejection reason, and history.
+
+- apps/backend/src/search/helpers/pricing.ts
+  Added `idr` to indexed price currencies.
+
+- apps/storefront/src/lib/constants.tsx
+  Replaced manual provider title with QRIS, added IDR to no-division currencies.
+
+- apps/storefront/src/lib/search-client.ts
+  Added `idr` to search price currencies.
+
+- apps/storefront/src/lib/util/qris.ts
+  Added QRIS types, customer-note limit, and WIB date formatting helper.
+
+- apps/storefront/src/lib/util/money.ts
+  Added IDR locale/zero-decimal formatting.
+
+- apps/storefront/src/lib/data/qris.ts
+  Added QRIS payment retrieval and cancellation server actions.
+
+- apps/storefront/src/lib/data/cart.ts
+  Added validated `setCustomerNote` cart metadata server action.
+
+- apps/storefront/src/modules/checkout/components/customer-note/index.tsx
+  Added optional customer note field with remaining character count and error display.
+
+- apps/storefront/src/modules/checkout/components/payment/index.tsx
+  Added customer note persistence, backend error handling, and QRIS (manual) summary/messaging.
+
+- apps/storefront/src/modules/checkout/components/payment-container/index.tsx
+  Added QRIS title with theme-aware gray `(manual)` suffix and removed placeholder dev test badge.
+
+- apps/storefront/src/modules/order/components/payment-details/index.tsx
+  Added `(manual)` suffix for manual payment provider display.
+
+- apps/storefront/src/modules/order/components/qris-payment/index.tsx
+  Added QRIS payment panel with theme-aware SVG, amount/currency, order number, WIB deadline, countdown, status, notes, rejection reason, timeline, cancel action, and status-specific states.
+
+- apps/storefront/src/modules/order/templates/order-details-template.tsx
+  Integrated QRIS payment panel near bottom of order details.
+
+- apps/storefront/src/modules/order/templates/order-completed-template.tsx
+  Replaced confirmation summary with minimal order-placed page and primary Continue payment action.
+
+- apps/storefront/src/modules/account/templates/account-layout.tsx
+  Made account layout route-aware to expose guest order-details capability view without showing login UI; adjusted header/nav for guest order view.
+
+- apps/storefront/src/app/[countryCode]/(main)/account/layout.tsx
+  Passed dashboard/login slots to route-aware account layout with nullable customer handling.
+
+- apps/storefront/src/app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx
+  Added authenticated ownership check, QRIS payment retrieval, and QRIS data passed to order details template.
+
+- changelogs/0002.txt
+  Added this changelog file.

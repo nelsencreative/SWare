@@ -1,0 +1,109 @@
+# CHANGELOG 0003
+Subtitle: Digital Services Catalog, Digital Checkout and Indonesian Landing Homepage
+Date & Time: 2026-12-25 02:55 WIB
+Task: Transform the SWare catalog from Medusa demo physical goods into four digital service products with three categories and 30 variants, unpublish old demo products safely, support shipping-free digital checkout, and rebuild the homepage as an Indonesian Modern Brutalist-Tech landing page.
+
+## CATALOG / DATABASE CHANGES
+
+- 4 published target products:
+  - Panel Pterodactyl — category Panel Pterodactyl — options Masa Aktif (3) × Spesifikasi (4) — 12 variants.
+  - Bot WhatsApp V1 — category Script Bot WhatsApp — options SourceCode (2) × Free Update (3) — 6 variants.
+  - Bot WhatsApp V2 — category Script Bot WhatsApp — options SourceCode (2) × Free Update (3) — 6 variants.
+  - SKey Credit (APIKey Gateway) — category API & Credit — option Credit (6) — 6 variants.
+- 3 active categories: `panel-pterodactyl`, `script-bot-whatsapp`, `api-credit`.
+- 30 total variants; deterministic unique SKUs; all linked to the default sales channel and published.
+- Old Medusa demo products (`t-shirt`, `sweatshirt`, `sweatpants`, `shorts`) are set to `draft` (unpublished/archived) instead of deleted, preserving historical order references. Old demo categories (`shirts`, `sweatshirts`, `pants`, `merch`) were removed after unlinking.
+- New products have no shipping-profile link, `manage_inventory: false`, `allow_backorder: true`, no images and no thumbnail, so cart items expose `requires_shipping: false`.
+- Prices are development placeholders (metadata `pricing_status=placeholder`): EUR 10 / USD 15 / IDR 170000 for Panel and Bot products. SKey uses explicit development assumptions: USD price 1:1 with USD credit nominal, EUR same numeric placeholder, IDR using explicit `17000 IDR per 1 USD credit` constant. Final pricing requires owner decision.
+- Seed script is idempotent: re-running updates existing target products in place and does not duplicate variants; verified counts remain 4 products / 3 categories / 30 variants.
+
+## SEED / DATABASE MECHANISM
+
+- Added `apps/backend/src/scripts/seed-digital-catalog.ts`, run with:
+  `cd apps/backend && npx medusa exec ./src/scripts/seed-digital-catalog.ts`
+- Uses Medusa workflows/services: `createProductsWorkflow`, `updateProductsWorkflow`, `batchLinkProductsToCategoryWorkflow`, `deleteProductCategoriesWorkflow`, product/category services, Query Graph, and search module ingestion. No database reset, DROP, or direct internal-table writes.
+
+## STOREFRONT / DIGITAL CHECKOUT CHANGES
+
+- Added `cartRequiresShipping` helper and digital checkout mode:
+  - Digital-only carts show a Contact/email-only address step instead of shipping address forms.
+  - Shipping step is replaced by a Digital Delivery notice; no fake shipping profiles/rates.
+  - Payment and Review accept digital carts without shipping address/method.
+  - `placeOrder` accepts/passes country code so addressless digital orders redirect to the correct localized confirmation page.
+  - Adyen and Stripe return flows pass country code as well.
+- Added empty-media treatment: shared `ImagePlaceholder` (`Image` on SWare hatch texture) for product cards, product gallery, hero/testimonial marquees.
+- Product detail shows service group, options, full description, and `Harga sementara` badge for placeholder prices.
+- Digital order details show a `Produk Digital` delivery summary instead of a fake shipping address/method.
+
+## HOMEPAGE CHANGES
+
+- Replaced “Shop the catalogue.” with Indonesian landing page:
+  - Hero: `One place, everything is there.`, Indonesian description, CTAs Jelajahi Produk (`/store`) and Lihat Layanan (`#layanan`).
+  - Exactly five visible `Image` placeholder panels in a seamless right-to-left marquee immediately below hero.
+  - About SWare, backend-driven 4-product/service cards, features, three service groups, benefits, 10-question FAQ, closing CTA.
+  - Demo testimonial marquee with all 12 provided names/texts, anonymous shared SVG avatar, star ratings, simulated dates within 2026-10-01..2026-12-24, visible `Preview Testimoni — Data Simulasi` and `Contoh Ulasan (Demo)` labels, computed average `4,83/5` from 58/12 (not hardcoded).
+  - Seamless marquee duplication, hover/focus pause, reduced-motion static fallback hiding duplicate group, no horizontal page overflow at mobile/tablet/desktop; testimonial cards uniform 300/340 × 360 px and content fits.
+- Product section fetches products from Medusa `listProducts`; homepage does not hardcode a duplicate catalog.
+
+## FILES CHANGED
+
+- apps/backend/src/scripts/seed-digital-catalog.ts
+- STRUCTURE.md
+- changelogs/0003.txt
+- apps/storefront/src/app/[countryCode]/(main)/page.tsx
+- apps/storefront/src/app/api/payment-return/route.ts
+- apps/storefront/src/lib/util/cart.ts
+- apps/storefront/src/lib/data/cart.ts
+- apps/storefront/src/lib/data/adyen.ts
+- apps/storefront/src/modules/common/components/image-placeholder/index.tsx
+- apps/storefront/src/modules/checkout/components/addresses/index.tsx
+- apps/storefront/src/modules/checkout/components/digital-delivery/index.tsx
+- apps/storefront/src/modules/checkout/templates/checkout-form/index.tsx
+- apps/storefront/src/modules/checkout/components/payment/index.tsx
+- apps/storefront/src/modules/checkout/components/review/index.tsx
+- apps/storefront/src/modules/checkout/components/payment-button/index.tsx
+- apps/storefront/src/modules/checkout/components/payment-button/adyen-payment-button.tsx
+- apps/storefront/src/modules/cart/templates/summary.tsx
+- apps/storefront/src/modules/order/components/shipping-details/index.tsx
+- apps/storefront/src/modules/products/components/thumbnail/index.tsx
+- apps/storefront/src/modules/products/components/image-gallery/index.tsx
+- apps/storefront/src/modules/products/components/product-price/index.tsx
+- apps/storefront/src/modules/products/templates/product-info/index.tsx
+- apps/storefront/src/modules/home/components/hero/index.tsx
+- apps/storefront/src/modules/home/components/marquee/index.tsx
+- apps/storefront/src/modules/home/components/about-section/index.tsx
+- apps/storefront/src/modules/home/components/home-products/index.tsx
+- apps/storefront/src/modules/home/components/features-section/index.tsx
+- apps/storefront/src/modules/home/components/service-types-section/index.tsx
+- apps/storefront/src/modules/home/components/benefits-section/index.tsx
+- apps/storefront/src/modules/home/components/faq-section/index.tsx
+- apps/storefront/src/modules/home/components/testimonials-section/index.tsx
+- apps/storefront/src/modules/home/components/closing-cta-section/index.tsx
+- apps/storefront/src/modules/home/components/cards/placeholder-panel.tsx
+- apps/storefront/src/modules/home/components/cards/service-product-card.tsx
+- apps/storefront/src/modules/home/components/cards/feature-card.tsx
+- apps/storefront/src/modules/home/components/cards/faq-item.tsx
+- apps/storefront/src/modules/home/components/cards/testimonial-card.tsx
+- apps/storefront/src/modules/home/data/testimonials.ts
+- apps/storefront/src/styles/globals.css
+
+## TESTS / VERIFICATION ACTUALLY RUN
+
+- Database: 4 published products, 3 categories, 30 variants; seed rerun kept counts unchanged; old demo handles are `draft`; old demo categories absent; order/customer data preserved.
+- Store API: `/store/products` returned only the 4 target products; `/store/search` returned exactly 4 published products and no demo products; panel has 12 variants, bots 6 each, SKey 6.
+- Cart: all 30 variants added successfully with `requires_shipping: false` and valid prices.
+- Checkout: digital cart completed successfully with email only, no shipping address/method; QRIS record created; UI checkout/contact/payment/review pages rendered QRIS (manual), customer note, Digital Delivery, enabled Place order; headless browser completed an interactive digital order and redirected to `/dk/order/[id]/confirmed`.
+- Homepage: SSR and headless render verified headline, about, backend products, features, service types, benefits, FAQ, demo labels, 12 testimonials, computed 4,83/5, CTA, no “Shop the catalogue.” or demo products; placeholder images and empty-image treatment present.
+- Marquee: 5 hero panels / 12 testimonial cards duplicated for seamless loop; group widths equal; no page horizontal overflow at 390/768/1440; animation `sware-marquee` active with no-preference; duplicate hidden and animation disabled with reduced motion.
+- Typecheck: backend tsc and admin tsc pass; changed storefront files tsc pass.
+- Lint: backend `medusa lint` passes; changed storefront files pass except one pre-existing warning in payment effect; full storefront lint still fails 10 pre-existing errors in unrelated stubs/search/refinement code.
+- Build: `npm run build --workspace @dtc/storefront` compiled successfully (Next.js 16.5.1, all routes generated).
+- Automated tests: no `*.spec.ts` test suites found in repository; no tests were executed.
+
+## ITEMS REQUIRING OWNER DECISION
+
+- Final prices for all four products and final pricing/FX policy for SKey credit (non-USD storefront prices are development placeholders).
+- Final Free Update duration/scope policy for Bot WhatsApp.
+- Final refund/garansi/SLA procedures and support contact details.
+- Whether automatic digital delivery/provisioning/download should be implemented later (not included).
+- Whether old draft demo sales-channel links should be detached manually; they are unpublished and excluded from active storefront/search.

@@ -1,0 +1,1 @@
+import{t as e}from"./chunk-CIDOB4WN-CTIDeJjm.js";import{Gt as t,Ut as n,Wc as r,bf as i}from"./index-D4Y20SQ9.js";var a=i(),o=()=>{let{shipping_profile_id:i}=r(),{shipping_profile:o,isPending:s,isError:c,error:l}=n(i),{mutateAsync:u,isPending:d}=t(o?.id);if(c)throw l;return a.jsx(e,{metadata:o?.metadata,hook:u,isPending:s,isMutating:d})};export{o as Component};

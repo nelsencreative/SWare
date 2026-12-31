@@ -46,6 +46,8 @@ export default function ProductActions({
   )
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
+  const addingRef = useRef(false)
   const countryCode = useParams().countryCode as string
 
   const selectedVariant = useMemo(() => {
@@ -116,18 +118,29 @@ export default function ProductActions({
 
   // add the selected variant to the cart
   const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return null
+    if (!selectedVariant?.id || addingRef.current) return null
 
+    addingRef.current = true
     setIsAdding(true)
+    setAddError(null)
 
-    await addToCart({
-      variantId: selectedVariant.id,
-      quantity: 1,
-      countryCode,
-    })
-    notifyCartUpdated()
-
-    setIsAdding(false)
+    try {
+      await addToCart({
+        variantId: selectedVariant.id,
+        quantity: 1,
+        countryCode,
+      })
+      notifyCartUpdated()
+      router.push(`/${countryCode}/cart`)
+    } catch (error) {
+      setAddError(
+        error instanceof Error
+          ? error.message
+          : "Gagal menambahkan produk ke cart."
+      )
+      setIsAdding(false)
+      addingRef.current = false
+    }
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -220,6 +233,15 @@ export default function ProductActions({
                 ? "Out of stock"
                 : "Add to cart"}
             </Button>
+            {addError && (
+              <p
+                className="mt-2 text-xs text-red-600 dark:text-red-400"
+                role="alert"
+                data-testid="add-to-cart-error"
+              >
+                {addError}
+              </p>
+            )}
           </div>
         </form>
         <MobileActions

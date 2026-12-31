@@ -1,0 +1,19 @@
+# CHANGELOG 0013
+Subtitle: Fix Overview Browser Out-of-Memory Crash Caused by Infinite Inline Markdown Parsing Loop
+Date & Time: 2026-12-26 17:25 WIB
+Task: Investigate the development crash on `/app/overview` (Edge "This page is having a problem" / Error code: Out of Memory after minutes) and fix the root cause in the admin Markdown renderer, plus reduce redundant Smart Monitoring re-renders.
+
+ROOT CAUSE:
+- `apps/backend/src/admin/components/agent/markdown-viewer.tsx` used a single module-level global regex (`INLINE_PATTERN`) shared by recursive `renderInline()` calls.
+- For any bold/italic token (`*text*`, `**text**`, `_text_`), `renderInline()` recursed on the inner text; the inner call reset the shared regex `lastIndex = 0`, and the outer loop only updated a local `lastIndex` variable (not the regex's `lastIndex`) before calling `exec()` again. The outer loop re-matched the same token forever, pushing infinitly many React nodes into memory until the browser tab froze and Edge terminated it with Out of Memory.
+- Smart Monitoring fallback/Telegram messages contain `*...*` and `_..._` markdown (e.g. `*KRITIS: ...*`, `_SWare Smart Monitoring_`), so rendering the Smart Monitoring cards on Overview (and assistant chat messages with markdown) triggered the infinite loop. Smart Monitoring polling every 30s re-rendered the cards, making the crash recur after a fresh load.
+
+CHANGES:
+- apps/backend/src/admin/components/agent/markdown-viewer.tsx: replaced the shared global `INLINE_PATTERN` with `INLINE_PATTERN_SOURCE` + a fresh `RegExp` per `renderInline()` invocation so recursion cannot reset the outer loop state; added recursion depth guard (`MAX_INLINE_DEPTH = 6`) passed to recursive calls.
+- apps/backend/src/admin/components/agent/smart-monitoring.tsx: skips state updates when polling returns identical JSON; skips polling while `document.hidden` is true.
+- STRUCTURE.md: noted the per-call regex + recursion guard in the shared Agent UI description.
+- changelogs/0013.txt: this changelog.
+
+VERIFICATION:
+- Regression script (temporary, removed) fetched all 7 current monitoring reports from `/admin/overview/monitoring` and reproduced the old parser against a 100,000-iteration guard: every report hit `infinite-loop-guard` (all contain `*...*`/`_..._` markdown). The new per-call regex parser terminated for every report (2-4 inline iterations each).
+- `npx tsc --noEmit -p src/admin/tsconfig.json` passes; `npm run build --workspace @dtc/backend` completes successfully (backend + admin frontend).

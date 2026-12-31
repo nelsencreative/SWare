@@ -1,0 +1,1 @@
+import{si as e}from"./index-D4Y20SQ9.js";var t=e(`product`,`*categories,*shipping_profile,-variants`);export{t};

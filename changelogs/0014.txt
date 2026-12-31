@@ -1,0 +1,21 @@
+# CHANGELOG 0014
+Subtitle: Telegram Admin Agent with Dashboard Snapshot Sync and Slash Commands in the n8n Workflow
+Date & Time: 2026-12-26 18:40 WIB
+Task: Add an AI agent reachable from Telegram that can answer questions across the whole admin dashboard (products, overview revenue, orders, customers, testimonials, reports, cloud storage, hub) using the same API key / base URL / model as the Overview chat agent, with `/ask`, `/plan`, and `/product` commands, BotFather setup documentation, and a cleaned-up node layout in the existing n8n workflow.
+
+CHANGES:
+- apps/backend/src/modules/agent/utils/telegram-sync.ts: new snapshot builder + sync client. Builds admin settings (without secrets), AI endpoint/model via shared `getAgentEndpoint`, admin paths, active skills, deterministic `product_summary` (total, ON/OFF with status label, per-product stock, top 3 best sellers, ready-to-send `report_text`), and compact dashboard JSON from `buildAdminDatabaseContext`; POSTs the snapshot to the n8n sync webhook (derived from `n8n_webhook_url` + `/webhook/sware-telegram-sync`, override `SWARE_N8N_SYNC_URL`) with optional `X-SWare-Secret` and a 20s timeout.
+- apps/backend/src/modules/agent/utils/openai.ts: extracted `getAgentEndpoint` so the Telegram snapshot and chat share one endpoint normalization (handles base URLs already ending in `/chat/completions`).
+- apps/backend/src/api/admin/agent/telegram/sync/route.ts: new admin route `POST /admin/agent/telegram/sync` returning `{sent, skipped, error, products, products_on, products_off, bytes}` and `502` on upstream failure.
+- apps/backend/src/jobs/telegram-snapshot-sync.ts: new scheduled job pushing the dashboard snapshot every 5 minutes and logging sync errors without throwing.
+- apps/backend/.env.template: documented `SWARE_ADMIN_URL` and `SWARE_N8N_SYNC_URL` placeholders.
+- integrations/n8n/sware-smart-monitoring-workflow.json: rebuilt the single workflow into three labeled sections (Smart Monitoring, Dashboard Snapshot Sync, Telegram Admin Agent) with 25 nodes: monitoring webhook → Telegram send → respond; snapshot webhook → secret IF → save-to-static-data → respond; Telegram webhook → secret IF → command parser → admin authorization IF → `/product`, AI (`/ask`, `/plan`), help, and denied branches → one shared Telegram send node. Repo JSON keeps `$env` placeholders for bot token, Telegram webhook secret, sync secret, and agent API key.
+- integrations/n8n/README.md: rewritten for BotFather setup (bot creation, token, profile, command menu), webhook registration to `/webhook/sware-telegram` with `secret_token`, command reference, environment/secret injection rules, snapshot sync behavior and freshness caveat, and quick verification commands.
+
+VERIFICATION:
+- `npx tsc --noEmit -p tsconfig.json` clean; `npm run lint --workspace @dtc/backend` clean; `npm run build --workspace @dtc/backend` succeeded (backend 84.94s, frontend 102.22s).
+- Deployed workflow updated in place (25 nodes, active) at `n8n.nelsencreative.com`; Telegram `setWebhook` `ok:true` to `https://n8n.nelsencreative.com/webhook/sware-telegram` with secret token and `pending_update_count: 0`; `setMyCommands` applied (`/ask`, `/plan`, `/product`, `/help`).
+- Manual snapshot sync returned `{sent:true, products:8, products_on:4, products_off:4, bytes:67938}` and n8n sync execution finished `success`.
+- Monitoring path retested after the workflow rewrite: `POST /admin/overview/monitoring/test` returned `webhook_sent: true` and the n8n `Telegram Send Monitoring` node reported Telegram `ok:true` (action inline button still built from `action_url`).
+- Synthetic Telegram update tests: `/product` returned the deterministic product report with inline keyboard; `/ask` answered product/revenue and testimonial/order questions; `/plan` produced a staged plan; `/help` returned command help; `/product@bot_username` parsed correctly; plain text routed to `/ask`; unauthorized chat rejected. All executions `success` with Telegram `ok:true` for authorized chats.
+- Repo workflow JSON verified free of bot token/secret/API key literals and still containing the `$env` placeholders.

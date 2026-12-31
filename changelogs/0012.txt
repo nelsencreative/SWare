@@ -1,0 +1,27 @@
+# CHANGELOG 0012
+Subtitle: Fix n8n Smart Monitoring Workflow (POST Webhook + Telegram Connection + Inline Action Buttons) and Audit All Monitoring Events
+Date & Time: 2026-12-26 15:07 WIB
+Task: Fix the broken SWare Smart Monitoring n8n workflow, update the Telegram bot configuration, add related-page action buttons to monitoring reports and Telegram messages, and run end-to-end tests for every monitored problem.
+
+CHANGES:
+- apps/backend/src/modules/agent/utils/monitoring.ts: `MonitoringEventInput` now accepts `action: { label, path }`; dispatch stores the action in the report payload and `postToN8n` sends `action_path`, `action_label`, and `action_url` (base from `SWARE_ADMIN_URL` / `ADMIN_URL`, fallback `http://lvh.me:9000`); added actions for low-rating testimonial (`/app/testimoni`), help report (`/app/reports`), and stock events (`/app/products/:id`); fixed stock scan availability calculation to clamp negative per-variant availability to 0 before summing.
+- apps/backend/src/api/admin/overview/monitoring/test/route.ts: test event includes action `{ label: "Buka Overview", path: "/app/overview" }`.
+- apps/backend/src/admin/components/agent/smart-monitoring.tsx: each report card renders a related-page action button from `payload.action` (label + navigation to the admin path).
+- integrations/n8n/sware-smart-monitoring-workflow.json: Webhook now uses `httpMethod: POST` with `onError: "continueRegularOutput"`, Webhook is connected to Telegram Send Message, Telegram + Respond nodes have `onError: "continueRegularOutput"`, Telegram JSON body builds an inline keyboard button from `action_url` + `action_label`, default chat id fallback 6967537825, Setup Notes updated (repo file keeps `$env.TELEGRAM_BOT_TOKEN`).
+- integrations/n8n/README.md: documented POST webhook, Telegram connection/onError, action button payload (`action_path`, `action_label`, `action_url`), `SWARE_ADMIN_URL` and `lvh.me` local default, and the note that the remote workflow embeds the bot token directly while repo JSON uses env placeholder.
+- STRUCTURE.md: documented monitoring action buttons, `SWARE_ADMIN_URL`, `lvh.me` Telegram requirement, stock availability clamping, n8n workflow fixed configuration, and remote token/credential note.
+- changelogs/0012.txt: this changelog.
+
+REMOTE N8N CHANGES (via MCP, workflow ID `oTGX0I53tQPY12b7`, "SWare Smart Monitoring", active):
+- Fixed Webhook node method to POST (previously GET, causing 404 on backend webhook POST).
+- Connected `SWare Monitoring Webhook` -> `Telegram Send Message` -> `Respond to Webhook`.
+- Added `onError: "continueRegularOutput"` to Webhook, Telegram, and Respond nodes.
+- Updated Telegram bot token in the Telegram HTTP Request URL and default chat id to the admin chat id (token not stored in repo).
+- Added inline keyboard URL button using `action_url` and `action_label` from backend payload.
+
+TESTS:
+- n8n health/diagnostic: connected to `https://n8n.nelsencreative.com`; workflow active; `n8n_list_workflows` OK.
+- Real webhook audit via backend (settings: n8n webhook `https://n8n.nelsencreative.com/webhook/sware-monitoring`, admin Telegram chat id, AI key unset so fallback Telegram Markdown used) with temporary local mock verification first, then production n8n: all 5 events created reports, webhook accepted, n8n executions 6-10 finished with `status: success`; Telegram Send Message node returned `ok: true` with `reply_markup.inline_keyboard` URL button (verified in execution data for test event; action URLs use `http://lvh.me:9000/app/...`).
+- Events tested: `monitoring.test` (info, action `/app/overview`), `product.low_stock` (warning, T-Shirt total 1 with one variant 1/others 0, action `/app/products/prod_...`), `product.out_of_stock` (critical, all T-Shirt variants 0, same product action), `testimonial.low_rating` (rating 1, critical, action `/app/testimoni`), `help_report.created` (warning, action `/app/reports`). Test order/customer from previous audit used; demo T-Shirt was temporarily published/stock-adjusted and restored to stock 1,000,000 + draft afterward; test testimonial and test help report cleaned up; 5 monitoring log reports intentionally left in Overview as audit trail; monitoring settings left configured with n8n webhook URL + admin chat id.
+- TypeScript/build: backend/admin `npx tsc --noEmit` and `npm run build --workspace @dtc/backend` run after changes (see final audit); n8n workflow JSON validated with `JSON.parse`.
+- Note: `n8n_validate_workflow` still reports a validator warning/error about `responseNode` requiring `onError` even though the node has `onError: "continueRegularOutput"` and real executions succeed with `ok: true` and Telegram delivery confirmed in execution data.

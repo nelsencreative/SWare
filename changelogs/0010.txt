@@ -1,0 +1,28 @@
+# CHANGELOG 0010
+Subtitle: Quick Replies Templates for Testimonial Replies and Order Notes (Admin CRUD, Settings Modal and Drag Reorder)
+Date & Time: 2026-12-26 09:24 WIB
+Task: Add reusable "Quick Replies" templates to the admin dashboard: a quick-reply list with per-template edit/delete and a Settings modal for create/edit/delete/drag-reorder on the Testimoni reply modal, and the same picker/manager on the order customer-note section in Orders.
+
+CHANGES:
+- apps/backend/src/modules/feedback/models/quick-reply.ts: new `QuickReply` model (`quick_reply` table) with `kind` (`testimonial|order_note`, indexed), `title`, `content`, `sort_order`.
+- apps/backend/src/modules/feedback/models/index.ts: exports `QuickReply`.
+- apps/backend/src/modules/feedback/service.ts: registers `QuickReply` in `FeedbackModuleService`; adds `QUICK_REPLY_KINDS`, `QuickReplyKind`, `QuickReplyRecord`, and `listQuickRepliesByKind(kind?)` ordered by `sort_order` then `created_at`.
+- apps/backend/src/modules/feedback/migrations/Migration20261226011448.ts (+ snapshot): creates `quick_reply` table and kind/deleted_at indexes.
+- apps/backend/src/workflows/feedback/feedback-workflows.ts: adds `createQuickReplyWorkflow` (appends sort_order at end), `updateQuickReplyWorkflow`, `deleteQuickReplyWorkflow`, and `reorderQuickRepliesWorkflow` (validates ids belong to kind, persists sequential sort_order) with compensations.
+- apps/backend/src/api/admin/quick-replies/utils.ts: kind allowlist parser, body reader, title/content validation (2-80 / 2-1000).
+- apps/backend/src/api/admin/quick-replies/route.ts: `GET` list by optional kind and `POST` create via workflow.
+- apps/backend/src/api/admin/quick-replies/[id]/route.ts: `POST` update and `DELETE` template via workflows.
+- apps/backend/src/api/admin/quick-replies/reorder/route.ts: `POST` reorder for a kind with ids validation.
+- apps/backend/src/admin/lib/quick-replies-api.ts: admin types (`QuickReplyKind`, `AdminQuickReply`), kind labels, list/create/update/delete/reorder fetch helpers.
+- apps/backend/src/admin/components/quick-replies/quick-reply-settings-modal.tsx: Settings modal with create form, template list, inline edit (save/cancel), delete confirmation, native drag-handle reordering (persisted on drop), error/loading/empty states.
+- apps/backend/src/admin/components/quick-replies/quick-reply-picker.tsx: reusable Quick Replies picker (list, click-to-insert, per-template edit/delete buttons, Settings button, reload/update handling, empty/error states).
+- apps/backend/src/admin/routes/testimoni/page.tsx: reply modal now renders `QuickReplyPicker kind="testimonial"` under the reply textarea; inserting appends template content to the draft.
+- apps/backend/src/admin/widgets/order-qris-widget.tsx: customer-note section renders `QuickReplyPicker kind="order_note"` under the note textarea; inserting appends template content to `noteDraft`.
+- STRUCTURE.md: documented QuickReply model/migration/workflows/API, shared admin Quick Replies components, integrations and drag behavior.
+- changelogs/0010.txt: this changelog.
+
+TESTS:
+- `npx medusa db:generate feedback` generated `Migration20261226011448.ts`; `npx medusa db:migrate` applied it successfully.
+- Backend and admin typechecks (`npx tsc --noEmit`) pass; targeted ESLint on the new/modified backend/admin files is clean; `npm run build --workspace @dtc/backend` (backend + admin frontend) succeeds and the built admin bundle contains the Quick Replies UI strings.
+- Runtime API tests (temporary Node script, removed after): create two `testimonial` and one `order_note` templates (200), list by kind ordered by sort_order and separated by kind, reorder testimonial ids (200, sort_order 0/1 returned), update title/content (200), invalid short title/unknown kind/cross-kind reorder rejected (400), delete all templates and verify empty lists.
+- UI drag interaction was not automated in a browser; the picker/settings components compiled in the admin build and the underlying reorder API was exercised.

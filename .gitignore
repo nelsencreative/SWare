@@ -15,7 +15,6 @@ node_modules
 
 # Testing
 coverage
-changelogs
 
 # Next.js
 **/.next/
@@ -27,6 +26,10 @@ changelogs
 
 # Misc
 *.pem
+
+# SWare persistent local upload storage
+apps/backend/storage/
+.sware-storage/
 
 # Debug
 npm-debug.log*

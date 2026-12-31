@@ -1,0 +1,28 @@
+# CHANGELOG 0019
+Subtitle: Single Entry Webhook with Classifier Router for the n8n SWare Workflow
+Date & Time: 2026-12-27 08:20 WIB
+Task: The n8n workflow showed three separate webhook entry points (monitoring, snapshot sync, Telegram agent). Consolidate them into one incoming webhook with a router that separates the three flows, and lay the nodes out so each lane has its own spacious area and clear flow.
+
+CHANGES:
+- integrations/n8n/sware-smart-monitoring-workflow.json: rebuilt as 24 nodes / 16 connections with one entry and three routed lanes.
+  - Entry: `SWare Unified Webhook` (`POST /webhook/sware`, `responseMode: onReceived`) -> `Classify Request` (Code) which derives `kind` (`telegram` | `monitoring` | `sync` | `unknown`) and validates the matching secret.
+  - Router: `Telegram Request?` -> `Monitoring Request?` -> `Sync Request?` chained IF nodes; the false branch of the last one lands on `Ignore Unauthorized` (noOp), so bad secrets and unknown payloads terminate quietly.
+  - Telegram lane (sticky note `01`): `Parse Telegram Command` -> `Admin Authorized?` -> (`Product Command?` -> `Build Product Reply` | `AI Command?` -> `Build AI Request` -> `SWare AI Chat` -> `Format AI Reply` | `Build Help Reply` | `Build Denied Reply`) -> shared `Telegram Send Agent Reply`.
+  - Monitoring lane (sticky note `02`): `Build Monitoring Message` -> `Telegram Send Monitoring`.
+  - Sync lane (sticky note `03`): `Save Dashboard Snapshot`.
+  - Layout: lanes are horizontally separated with >=180px gaps and no node overlaps; sticky notes are placed above each lane so the three responsibilities read as distinct columns.
+  - Secret hygiene: code nodes use quoted placeholders `__SWARE_N8N_SYNC_SECRET__`, `__TELEGRAM_WEBHOOK_SECRET__`, `__SWARE_TELEGRAM_CHAT_ID__` (previously raw `$env.*` inside Code node bodies produced invalid JS when injected); the JSON keeps `$env` placeholders for the bot token and agent API key.
+- apps/backend/src/modules/agent/utils/telegram-sync.ts: `resolveTelegramSyncUrl` now derives `/webhook/sware` from `n8n_webhook_url`, and the snapshot payload carries `source: "sync"`.
+- apps/backend/src/modules/agent/utils/monitoring.ts: monitoring payload carries `source: "monitoring"`; removed a duplicate `source` key in the same object literal.
+- apps/backend/src/admin/routes/automation/page.tsx: webhook URL placeholder/help text updated to `/webhook/sware`, noting it serves both monitoring events and Telegram snapshot sync.
+- integrations/n8n/README.md: documented the single-entry architecture with an ASCII flow, a classifier table (payload marker + required secret per lane), per-lane node chains, the new `/webhook/sware` registration, placeholder injection list, and sync URL behavior.
+- STRUCTURE.md: updated the Telegram Admin Agent section and the `SWARE_N8N_SYNC_URL` note to describe the unified `/webhook/sware` endpoint and the classifier/router.
+
+VERIFICATION:
+- Remote workflow updated in place (24 nodes) and activated; Telegram `setWebhook` returned `ok: true` for `https://n8n.nelsencreative.com/webhook/sware` with `pending_update_count: 0`.
+- Backend automation settings now store `n8n_webhook_url = https://n8n.nelsencreative.com/webhook/sware` with the secret present.
+- End-to-end via the single webhook: `/product`, `/ask`, `/plan`, `/help` all delivered (`Telegram Send Agent Reply ok: true`); `/product` from an unauthorized chat executed but Telegram rejected it (`chat not found` for the synthetic chat), and a wrong Telegram secret fell into `Ignore Unauthorized`.
+- Monitoring: `POST /admin/overview/monitoring/test` routed with `kind=monitoring`, `Telegram Send Monitoring ok: true` and the inline action button payload.
+- Sync: `POST /admin/agent/telegram/sync` returned `{sent: true, products: 8}` and routed with `kind=sync`, `Save Dashboard Snapshot` stored the snapshot.
+- `npx tsc --noEmit -p tsconfig.json` clean; `npx tsc --noEmit -p src/admin/tsconfig.json` clean; `npm run lint --workspace @dtc/backend` clean; `npm run build --workspace @dtc/backend` succeeded (40.68s backend, 51.96s frontend).
+- Repo workflow JSON verified free of bot token/API key literals, containing the placeholders, and overlap-free.

@@ -1,4 +1,4 @@
-# SWare Project Structure
+﻿# SWare Project Structure
 
 > Last inspected: 2026-12-24. Repository root is the directory containing this file (`package.json` name `SWare`).
 > This document describes the repository as it actually exists, not an idealized Medusa setup.
@@ -20,11 +20,12 @@ SWare is a full-stack e-commerce monorepo built on Medusa.js v2 (`@medusajs/medu
   - `CLAUDE.md` — points to `AGENTS.md`.
   - `README.md` — upstream Medusa DTC Starter README (parts are stale; see Known Limitations).
   - `RE-DESIGN.md` — SWare storefront redesign blueprint (visual/UX specification). Implemented in `apps/storefront` (see §4.8).
+  - `DEPLOY-VERCEL.md` — Vercel storefront + Node backend/admin + Supabase + Cloudflare deployment guide.
   - `STRUCTURE.md` — this file.
   - `changelogs/` — sequential root-level task changelogs (`0001.txt`, ...); mandatory policy in `AGENTS.md`.
 - **Git:** no `.git` directory observed in the workspace.
 
-Backend is a lightly customized Medusa v2 installation: default commerce modules, a custom product search index, region policy metadata helpers, migration scripts, and placeholder custom API routes. Storefront is the Medusa Next.js starter extended with InstantSearch product listing, UCP/MCP agent endpoints, product Markdown responses, store-policy pages, SEO/structured data, locale/currency support, and Stripe/Adyen payment UI.
+Backend is a Medusa v2 installation with default commerce modules, a custom product search index, region policy metadata helpers, an Indonesia/IDR seed, a digital-services catalog seed (4 products / 3 categories / 30 variants), a custom QRIS payment module (`src/modules/qris`) with payment proof upload/confirmation, workflows, an expiry job, Store/Admin APIs and Admin UI, a custom `cloud` module for Cloud Storage files (eligible products/options, blocked customers, protected downloads, activity history), and a custom `hub` module for SWare Hub projects (icon + preview images, admin CRUD, public Store API), and a custom `snode` module for SNode Server management (Spek Config presets, server lifecycle actions, expiry auto-suspend). Storefront is the Medusa Next.js starter extended with an Indonesian Modern Brutalist-Tech landing homepage, InstantSearch product listing, SWare Hub project list/detail pages, UCP/MCP agent endpoints, product Markdown responses, store-policy pages, SEO/structured data, locale/currency support, digital-only checkout, manual QRIS payment UI with payment proof, Digital Downloads, and Stripe/Adyen payment UI.
 
 ---
 
@@ -61,25 +62,59 @@ SWare/
     │   ├── tsconfig.json
     │   ├── integration-tests/setup.js
     │   └── src/
-    │       ├── admin/                # No widgets/routes; scaffold READMEs + i18n/index.ts
+     │       ├── admin/                # QRIS settings, order widgets, Cloud Storage, SWare Hub, Testimoni/Report, Quick Replies, Overview (analytics + AI chat + Smart Monitoring), Automation (AI/n8n + Skills), SNode Server, Spek Config
     │       ├── api/
     │       │   ├── README.md
-    │       │   ├── middlewares.ts    # configureStoreSearch on POST /store/search
+    │       │   ├── middlewares.ts    # search middleware, QRIS/cloud validators, optional customer auth, multer upload middleware (single + multi-field), feedback route auth
+    │       │   ├── utils/{actor,upload}.ts   # admin actor lookup, single/multi memory upload
     │       │   ├── admin/custom/route.ts   # GET 200 placeholder
-    │       │   └── store/custom/route.ts   # GET 200 placeholder
-    │       ├── jobs/README.md        # No jobs implemented
-    │       ├── lib/region-store-policies.ts
+    │       │   ├── admin/qris/{settings,settings/preview,orders/[order_id],orders/[order_id]/status,orders/[order_id]/note,orders/[order_id]/proof}/route.ts
+    │       │   ├── admin/cloud/{utils,validators}.ts + files/route.ts, files/[id]/{route,status/route,download/route}.ts
+    │       │   ├── admin/hub/projects/route.ts, projects/[id]/{route,icon/route,images/[imageId]/route}.ts
+    │       │   ├── admin/testimonials/route.ts, testimonials/[id]/{route,reply/route}.ts
+    │       │   ├── admin/help-reports/route.ts, help-reports/[id]/status/route.ts
+    │       │   ├── admin/quick-replies/{route,utils,reorder/route,[id]/route}.ts
+    │       │   ├── admin/overview/{analytics/route,monitoring/route,monitoring/scan/route,monitoring/test/route}.ts
+    │       │   ├── admin/agent/{utils.ts,sessions/{route,[id]/route,[id]/messages/route}.ts}
+    │       │   ├── admin/automation/{settings/route,skills/{route,[id]/route}}.ts
+    │       │   ├── store/custom/route.ts   # GET 200 placeholder
+    │       │   ├── store/qris/{config,orders/[order_id],orders/[order_id]/{cancel,proof,confirm,downloads,downloads/[file_id]}}/route.ts
+    │       │   ├── store/hub/projects/route.ts, projects/[handle]/{route,icon/route,images/[imageId]/route}.ts
+    │       │   ├── store/feedback/utils.ts
+    │       │   ├── store/testimonials/{route,preview/route,order/[order_id]/route}.ts
+    │       │   └── store/help-reports/route.ts
+    │       ├── jobs/expire-qris-payments.ts   # Every-minute QRIS expiry job
+    │       ├── jobs/snode-expire-servers.ts  # Every-15-minute SNode expiry auto-suspend
+    │       ├── jobs/stock-monitoring.ts      # Every-15-minute stock scan -> Smart Monitoring events
+    │       ├── lib/{region-store-policies,storage,file-validation}.ts
     │       ├── links/README.md       # No custom links implemented
     │       ├── migration-scripts/
     │       │   ├── initial-data-seed.ts
-    │       │   └── region-store-policies.ts
-    │       ├── modules/README.md     # No custom modules implemented
-    │       ├── scripts/seed-demo-products.ts
+    │       │   ├── region-store-policies.ts
+    │       │   ├── indonesia-idr.ts  # Idempotent IDR currency / Indonesia region / prices setup
+    │       │   ├── qris-settings.ts  # Idempotent QRIS settings seed
+    │       │   ├── hub-projects.ts   # Idempotent seed of the 8 SWare Hub projects
+    │       │   └── agent-defaults.ts # Ensures Agent settings row + seeds REVIEW/ANALYTICS/SUPPORT skills
+    │       ├── modules/
+    │       │   ├── qris/             # QRIS module: models (QrisPayment, QrisSettings, QrisPaymentHistory), service, utils, migrations
+    │       │   ├── cloud/            # Cloud module: CloudFile, CloudFileProduct, CloudFileProductOption, CloudFileBlockedCustomer, CloudFileHistory
+    │       │   ├── hub/              # Hub module: HubProject, HubProjectImage, service, serializer, migration
+    │       │   ├── feedback/         # Feedback module: Testimonial, HelpReport, QuickReply, service, serializer, migrations
+    │       │   ├── agent/            # Agent module: AgentSetting, AgentSkill, AgentSession, AgentMessage, MonitoringReport + utils (openai/chat/context/monitoring/analytics/serialize)
+    │       │   └── snode/            # SNode module: SNodePreset, SNodeServer, service, SNode API client + serializer, migration
+    │       ├── scripts/{seed-demo-products.ts,seed-digital-catalog.ts}
     │       ├── search/
     │       │   ├── product.ts        # defineSearchIndex("product", ...)
     │       │   └── helpers/{option-values.ts, pricing.ts, resolve-product-ids.ts}
     │       ├── subscribers/README.md # No subscribers implemented
-    │       └── workflows/README.md   # No custom workflows implemented
+    │       ├── types/multer.d.ts
+    │       └── workflows/
+    │           ├── README.md
+    │           ├── hooks/{qris-order-created.ts, qris-order-canceled.ts}
+    │           ├── hub/hub-project-workflows.ts
+    │           ├── feedback/feedback-workflows.ts
+    │           ├── agent/agent-workflows.ts
+    │           └── qris/{steps,create-qris-payment,update-qris-payment-status,expire-qris-payment,update-qris-settings}.ts
     └── storefront/
         ├── .env.local                # Local env (never commit/expose)
         ├── .prettierrc.json          # { "semi": false }
@@ -98,7 +133,7 @@ SWare/
             │   ├── layout.tsx, not-found.tsx, robots.ts, sitemap.ts
             │   ├── opengraph-image.jpg, twitter-image.jpg
             │   ├── llms.txt/route.ts
-            │   ├── api/payment-return/route.ts
+            │   ├── api/{payment-return,payment-proof/[orderId],cloud-download/[orderId]/[fileId],hub-asset/icon/[handle],hub-asset/image/[handle]/[imageId]}/route.ts
             │   ├── buy/[items]/route.ts
             │   ├── .well-known/ucp/route.ts
             │   ├── ucp/mcp/route.ts
@@ -123,6 +158,9 @@ SWare/
             │           ├── account/{layout.tsx, @dashboard/..., @login/...}
             │           ├── order/[id]/confirmed/page.tsx
             │           ├── order/[id]/transfer/[token]/{page.tsx,accept/page.tsx,decline/page.tsx}
+            │           ├── hub/page.tsx
+            │           ├── hub/[handle]/page.tsx
+            │           ├── testimoni/page.tsx
             │           ├── verify-account/page.tsx
             │           └── {shipping,returns,terms,privacy,contact}/page.tsx
             ├── lib/
@@ -131,9 +169,9 @@ SWare/
             │   ├── search-client.ts  # InstantSearch adapter -> POST /store/search
             │   ├── hooks/{use-in-view.tsx, use-search-settled.tsx, use-toggle-state.tsx}
             │   ├── context/modal-context.tsx
-            │   ├── data/{adyen,cart,categories,collections,cookies,customer,fulfillment,locale-actions,locales,onboarding,orders,payment,products,regions,store-policies,variants}.ts
+            │   ├── data/{adyen,cart,categories,collections,cookies,customer,feedback,fulfillment,hub,locale-actions,locales,onboarding,orders,payment,products,qris,regions,store-policies,variants}.ts
             │   ├── ucp/{ucp.ts, operations.ts, mcp.ts}
-            │   └── util/{cart-events,compare-addresses,env,get-locale-header,get-percentage-diff,get-product-price,inventory,isEmpty,medusa-error,money,payment-error,product,product-markdown,product-option-filters,product-structured-data,repeat,server-cart,site,sort-products,store-policies}.ts
+            │   └── util/{cart-events,compare-addresses,contact,downloads,env,feedback,get-locale-header,get-percentage-diff,get-product-price,hub,inventory,isEmpty,medusa-error,money,payment-error,product,product-markdown,product-option-filters,product-structured-data,qris,repeat,server-cart,site,sort-products,store-policies}.ts
             ├── modules/
             │   ├── account/          # Login/register, profile, addresses, orders, verify, transfer
             │   ├── cart/             # Cart templates/items/summary/preview, empty state
@@ -141,8 +179,10 @@ SWare/
             │   ├── checkout/         # Addresses, shipping, payment (Stripe/Adyen/manual), review, summary
             │   ├── collections/      # Collection template
             │   ├── common/           # UI primitives, icons, inputs, modal, localized link
-            │   ├── home/             # Hero, featured product rails
+            │   ├── home/             # Hero, marquee, about, home products, features, service types, benefits, FAQ, testimonials, closing CTA, cards, demo data
+            │   ├── hub/              # SWare Hub project card, list template, detail template
             │   ├── layout/           # Nav, footer, side menu, cart button/dropdown, search, selectors
+            │   ├── testimonials/     # Testimoni list card + template
             │   ├── order/            # Order confirmation/details, transfer actions
             │   ├── policies/         # PolicyPage, ShippingSummary, PoliciesUnavailable, PlaceholderNotice
             │   ├── products/         # Product template, gallery, actions, options, price, tabs, related
@@ -163,15 +203,80 @@ SWare/
 - Loads env via `loadEnv(process.env.NODE_ENV || "development", process.cwd())`.
 - `projectConfig.databaseUrl` from `DATABASE_URL`.
 - `projectConfig.http` CORS + secrets from `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, `JWT_SECRET`, `COOKIE_SECRET`.
-- No `modules`, `plugins`, `redisUrl`, event-bus, cache, storage, or payment-provider overrides are configured in this file. Default Medusa core modules/providers apply (e.g. `pp_system_default`).
+- Registers custom modules `qris` (`./src/modules/qris`), `cloud` (`./src/modules/cloud`), `hub` (`./src/modules/hub`), `feedback` (`./src/modules/feedback`), `agent` (`./src/modules/agent`), and `snode` (`./src/modules/snode`). No `plugins`, `redisUrl`, event-bus, cache, storage-provider, or payment-provider overrides are configured; default Medusa core modules/providers apply (e.g. `pp_system_default`).
+- File storage is local filesystem via `src/lib/storage.ts`: root is `SWARE_STORAGE_DIR` or repo `.sware-storage/` (gitignored), buckets `payment-proofs`, `cloud-files`, `hub-media`; random UUID keys; no binaries in the database. Production needs a persistent volume or object storage.
 
 ### 3.2 API routes
 File-based Medusa routes under `src/api`:
-- `GET /store/custom` — `src/api/store/custom/route.ts`; returns HTTP 200 with no body (template placeholder).
-- `GET /admin/custom` — `src/api/admin/custom/route.ts`; returns HTTP 200 with no body (template placeholder).
+- `GET /store/custom` — `src/api/store/custom/route.ts`; template placeholder.
+- `GET /admin/custom` — `src/api/admin/custom/route.ts`; template placeholder.
 - Standard Medusa Store/Admin API routes are supplied by `@medusajs/medusa` and are not re-declared here.
-- `src/api/middlewares.ts` applies `configureStoreSearch({ allowed_indexes: { product: true } })` to `POST /store/search`.
-- No custom body validators, auth middleware, or route loaders exist.
+- **QRIS Admin API** (authenticated `/admin/*`):
+  - `GET/POST /admin/qris/settings` — read/update payment timeout + default payload (payload validated as QRIS TLV/CRC); POST runs `updateQrisSettingsWorkflow`.
+  - `POST /admin/qris/settings/preview` — validate payload, return SVG preview.
+  - `GET /admin/qris/orders/:order_id` — QRIS payment + history; auto-expires overdue pending payments.
+  - `POST /admin/qris/orders/:order_id/status` — status change via workflow; rejection reason required for REJECTED; optional `admin_note` saved atomically (never cleared when omitted).
+  - `POST /admin/qris/orders/:order_id/note` — set or explicitly clear customer-visible `admin_note` for any status.
+  - `GET /admin/qris/orders/:order_id/proof` — authenticated proof image stream for the admin "See Proof" modal.
+- **QRIS Store API**:
+  - `GET /store/qris/config` — safe public config (timeout, manual provider ID, method name).
+  - `GET /store/qris/orders/:order_id` — customer-safe payment snapshot + generated `qr_svg` (pending only); optional customer auth with ownership mismatch protection; triggers expiry check.
+  - `POST .../cancel` — customer cancel of a pending payment.
+  - `POST .../proof` (multipart, max 5 MB, JPG/PNG/WEBP with magic-byte check) / `GET` proof / `DELETE` proof — owner or guest-capability access; only while PENDING and not yet confirmed; storage key never returned.
+  - `POST .../confirm` — customer "Already Paid" confirmation; requires proof + PENDING; idempotent via `payment_confirmation_at`.
+  - `GET .../downloads` and `GET .../downloads/:file_id` — eligible active Cloud Storage files for a CONFIRMED or COMPLETED order and protected streamed downloads (active non-archived file, purchased eligible product/option, not blocked).
+- **Cloud Admin API** (authenticated `/admin/*`):
+  - `GET /admin/cloud/files` — non-archived files with product/option/blocked links + latest 100 history rows (no storage keys).
+  - `POST /admin/cloud/files` — multipart upload; allowlisted extensions, max 50 MB; auto metadata; upload history.
+  - `POST/DELETE /admin/cloud/files/:id` — edit metadata/relations and/or re-upload; soft delete/archive with history; `POST .../:id/status` toggles `is_active`; `GET .../:id/download` streams as admin attachment.
+- **SWare Hub Admin API** (authenticated `/admin/*`):
+  - `GET /admin/hub/projects` — non-archived projects with icon URL + preview image list.
+  - `POST /admin/hub/projects` — multipart create (`icon` single, `images` up to 10, PNG/JPG/JPEG/WEBP); unique slug; icon max 5 MB, preview max 10 MB each.
+  - `GET/POST/DELETE /admin/hub/projects/:id` — read, update (replace icon, append images, `remove_image_ids`, `remove_icon`), soft delete (archive).
+  - `GET /admin/hub/projects/:id/icon` and `.../images/:imageId` — authenticated media streams.
+- **SWare Hub Store API**:
+  - `GET /store/hub/projects` — active projects for the storefront list page.
+  - `GET /store/hub/projects/:handle` — single active project by slug; 404 otherwise.
+  - `GET /store/hub/projects/:handle/icon` and `.../images/:imageId` — public media streams.
+- **Testimonial & Help Report Admin API** (authenticated `/admin/*`):
+  - `GET /admin/testimonials` — all testimonials newest first (with admin reply fields).
+  - `POST /admin/testimonials/:id/reply` — set/clear admin reply, stores admin display name (`first_name last_name` or email) and reply timestamp.
+  - `DELETE /admin/testimonials/:id` — admin-only delete.
+  - `GET /admin/help-reports` — all Need Help reports newest first (username, message, source, status, date).
+  - `POST /admin/help-reports/:id/status` — update status `pending|confirmed|completed` via workflow.
+  - `GET /admin/quick-replies?kind=testimonial|order_note` — list Quick Reply templates ordered by `sort_order`; kind optional for all.
+  - `POST /admin/quick-replies` — create template (`kind`, `title` 2-80, `content` 2-1000); sort_order appended at end via workflow.
+  - `POST /admin/quick-replies/:id` — update template title/content via workflow; `DELETE /admin/quick-replies/:id` deletes it.
+  - `POST /admin/quick-replies/reorder` — body `{ kind, ids[] }`; validates all ids belong to kind and persists sequential `sort_order` via workflow.
+- **Overview / AI Agent / Automation Admin API** (authenticated `/admin/*`):
+  - `GET /admin/overview/analytics` — real DB analytics: revenue from QRIS `CONFIRMED|COMPLETED` payments (weekly 7 days, monthly real days in current month, yearly 2026-2029, all-time), active customers (30d), product availability/stock, orders, pending QRIS/help reports/testimonials, top 3 products, recent orders/reports/testimonials, low stock variants, dominant currency (IDR preferred).
+  - `GET /admin/overview/monitoring?limit=` — latest Smart Monitoring reports (severity `critical|warning|info`, title, markdown message, event_type, payload, created_at).
+  - `POST /admin/overview/monitoring/scan` — runs stock scan immediately (published managed products vs `low_stock_threshold`), creates deduped reports and returns `{ created, skipped, events }`.
+  - `POST /admin/overview/monitoring/test` — force-creates a `monitoring.test` report through AI (or fallback), posts to n8n webhook, returns report + `webhook_sent`/`webhook_error`/`skipped`/`reason`.
+  - `GET/POST /admin/agent/sessions` — list sessions (message_count + last_message preview) / create session (`title`).
+  - `DELETE /admin/agent/sessions/:id` — deletes session and all its messages via workflow.
+  - `GET /admin/agent/sessions/:id/messages` — list session messages in order.
+  - `POST /admin/agent/sessions/:id/messages` — send `{ content }`; parses `<NAME>.md` skill tokens, injects custom instructions + admin paths + selected skills markdown + full compact DB snapshot + session history, calls OpenAI-compatible `/chat/completions`, parses/strips `ACTIONS:` JSON into quick actions (with keyword fallback), stores user + assistant messages, returns both.
+  - `GET/POST /admin/automation/settings` — read masked settings (`has_api_key`, `api_key_preview`, `has_n8n_webhook_secret`) / update API key (write-only), base URL, model, instructions, monitoring toggles/thresholds, n8n URL/secret, Telegram chat id via workflow.
+  - `GET/POST /admin/automation/skills` — list skills ordered / create skill (`name` normalized lowercase 2-40, `title`, `description`, markdown `content` ≤50000, `is_active`).
+  - `POST/DELETE /admin/automation/skills/:id` — update skill (unique name check) / delete skill via workflows.
+- **SNode Admin API** (authenticated `/admin/*`):
+  - `GET /admin/snode/overview` — connection status, presets, SNode servers mapped to admin views (condition, owner, node, egg, allocation, limits, preset, expiry), nodes, users, eggs + defaults.
+  - `GET /admin/snode/allocations?node_id=` — allocations for a node with assigned flags.
+  - `GET/POST /admin/snode/presets` — list / create Spek Config preset (`name` unique, memory, cpu, disk, swap, io, threads, allocation/backup/database limits).
+  - `PATCH/DELETE /admin/snode/presets/:id` — update (unique name) / delete preset.
+  - `POST /admin/snode/users` — create a new SNode user (`email`, `username`, `password` min 8, `timezone` IANA, `language` locale) via the SNode Application API; returns the created `{ id, username, email }`.
+  - `PATCH /admin/snode/users/:id` — update an SNode user (`email`, `username` required; optional new `password` min 8, `timezone`, `language`). Timezone is only sent when provided because the SNode Application API does not expose it on reads.
+  - `POST /admin/snode/servers` — create SNode server: `mode=quick` (preset + owner + expiry; auto-picks free allocation/node and default Node.js egg) or `mode=manual` (node, primary + additional allocations, egg, docker image, startup, environment, limits, feature limits); stores local metadata + expiry in `snode_server`.
+  - `POST /admin/snode/servers/:id/action` — `suspend|unsuspend|reinstall|delete` against SNode Application API; delete also removes local metadata. Job `src/jobs/snode-expire-servers.ts` auto-suspends expired servers every 15 minutes.
+- **Testimonial & Help Report Store API**:
+  - `GET /store/testimonials` — public list of all testimonials with admin reply.
+  - `GET /store/testimonials/preview?limit=6` — public home preview; omits admin reply fields.
+  - `GET /store/testimonials/order/:order_id` — testimonial for an order (optional customer auth with ownership check).
+  - `POST /store/testimonials` — customer auth required; only when QRIS payment status is `COMPLETED`; owner-checked; one testimonial per order (unique `order_id`); name 2-80, rating integer 1-5, message 3-1000.
+  - `POST /store/help-reports` — optional customer auth; message 3-1000, optional `order_id` (owner-checked when auth), `source` allowlist; guest name defaults to `Guest`; linked to customer id/name when authenticated.
+  - `GET /store/help-reports?order_id=` — optional customer auth; returns only the authenticated customer's own reports (status visible in order detail); guests get an empty list.
+- `src/api/middlewares.ts` applies search middleware, QRIS/cloud validators, optional customer auth, multer memory upload middleware (single file for proof/cloud, multi-field `icon`+`images` for SWare Hub), required customer auth for `POST /store/testimonials`, and optional customer auth for order testimonial lookup and help-report routes.
 
 ### 3.3 Search index (custom)
 `src/search/product.ts` defines a Medusa search index named `product` (entity `product`, primary key `id`) using `defineSearchIndex`, `graphConsume`, `graphSeed`, and `search`.
@@ -185,16 +290,31 @@ File-based Medusa routes under `src/api`:
 - Settings: `typo_tolerance` enabled.
 
 ### 3.4 Custom modules, links, workflows, subscribers, jobs, admin UI
-Not implemented (dirs contain only scaffold `README.md` unless noted):
-- Custom modules: none (`src/modules/` only README).
-- Module links: none (`src/links/` only README).
-- Custom workflows/steps: none (`src/workflows/` only README). Seeding uses built-in `@medusajs/medusa/core-flows`.
-- Subscribers: none (`src/subscribers/` only README).
-- Scheduled jobs: none (`src/jobs/` only README).
-- Admin extensions/widgets/pages: none (`src/admin/` only scaffold READMEs, `i18n/index.ts`, `tsconfig.json`, `vite-env.d.ts`).
-- Custom services/business-logic classes: none.
-- Authentication: default Medusa auth (e.g. emailpass) only; no custom auth logic in backend.
-- Integrations: no payment/shipping/storage/search-provider configuration beyond Medusa defaults and the custom product search index. Stripe/Adyen are not configured in `medusa-config.ts`.
+- **QRIS module** (`src/modules/qris/`): `QrisPayment` (statuses `PENDING|CONFIRMED|COMPLETED|CANCELED|EXPIRED|REJECTED`, `completed_at`), `QrisSettings`, `QrisPaymentHistory` models + service/workflows (`create-qris-payment`, `update-qris-payment-status`, `expire-qris-payment`, `update-qris-settings`), order-created/canceled hooks, every-minute expiry job `src/jobs/expire-qris-payments.ts`, QRIS TLV/CRC validation and SVG generation utilities. Transition `CONFIRMED -> COMPLETED` is allowed; `COMPLETED` is terminal.
+- **Cloud module** (`src/modules/cloud/`): `CloudFile`, `CloudFileProduct`, `CloudFileProductOption`, `CloudFileBlockedCustomer`, `CloudFileHistory`; service with relation handling, option-level eligibility filter and history snapshots; workflows in `src/workflows/cloud/cloud-file-workflows.ts`; admin download/proof/digital-download streaming.
+- **Hub module** (`src/modules/hub/`): `HubProject` and `HubProjectImage`; service for project/image CRUD + archive/restore; workflows `createHubProjectWorkflow`, `updateHubProjectWorkflow`, `deleteHubProjectWorkflow`; serializer; migration `Migration20261225073533.ts`. Icon + preview images are validated in `src/lib/file-validation.ts` (`validateHubImage`, PNG/JPG/JPEG/WEBP, icon max 5 MB, preview max 10 MB) and stored in `.sware-storage/hub-media`.
+- **Feedback module** (`src/modules/feedback/`): `Testimonial` (order_id unique, customer_id, customer_name, rating, message, admin_reply, admin_reply_by, admin_reply_at), `HelpReport` (customer_id, order_id, customer_name, message, source, status enum `pending|confirmed|completed`), and `QuickReply` (kind `testimonial|order_note`, title, content, sort_order); service helpers (`getTestimonialByOrder`, newest lists, customer report filter, `listQuickRepliesByKind`); workflows `createTestimonialWorkflow`, `replyTestimonialWorkflow`, `deleteTestimonialWorkflow`, `createHelpReportWorkflow`, `updateHelpReportStatusWorkflow`, `createQuickReplyWorkflow`, `updateQuickReplyWorkflow`, `deleteQuickReplyWorkflow`, `reorderQuickRepliesWorkflow` with compensations; serializer; migrations `Migration20261225223400.ts` and `Migration20261226011448.ts` (quick_reply table).
+- **SNode module** (`src/modules/snode/`): `SNodePreset` (Spek Config specs) and `SNodeServer` (local metadata: snode_server_id, owner, node, preset, expires_at, expiry_days, expired_suspended_at, created_by); migration `Migration20261227225313.ts`; `utils/snode-api.ts` (SNode Application API client for nodes, allocations, users, eggs with variables, servers, suspend/unsuspend/reinstall/delete-force), `utils/serialize.ts` (condition mapping + preset matching), admin UI `/app/snode` (SNode Server) and `/app/spek-config` (Spek Config); env `SNODE_API_URL`, `SNODE_API_KEY`, `SNODE_PANEL_URL`, `SNODE_DEFAULT_EGG_NAME`.
+- **Agent module** (`src/modules/agent/`): `AgentSetting` (single settings row, masked API key/n8n secret, monitoring toggles/thresholds), `AgentSkill` (name unique, title, description, markdown content, sort_order, is_active), `AgentSession`, `AgentMessage` (role user/assistant, content, skills JSON, actions JSON), `MonitoringReport` (event_type, severity, title, message, payload, source); migration `Migration20261226033317.ts`; workflows `updateAgentSettingsWorkflow`, `createAgentSkillWorkflow`, `updateAgentSkillWorkflow`, `deleteAgentSkillWorkflow`, `createAgentSessionWorkflow`, `deleteAgentSessionWorkflow`, `createAgentMessageWorkflow`, `createMonitoringReportWorkflow`; utils: `openai.ts` (OpenAI-compatible fetch with timeout/config errors + shared `getAgentEndpoint`), `context.ts` (compact DB snapshot from query graph + feedback/qris/cloud/hub services), `chat.ts` (skill token parsing, system prompt with admin paths, ACTIONS parsing/fallback, session-scoped history), `overview-analytics.ts` (pure analytics builder with WIB date buckets), `monitoring.ts` (emoji stripping, AI/fallback Telegram Markdown message, n8n webhook POST, low-rating/help hooks, stock scan with 6h dedupe), `telegram-sync.ts` (full dashboard snapshot for the Telegram agent: settings, AI endpoint/model, admin paths, skills, product summary ON/OFF + top 3, compact dashboard JSON; POSTs to the n8n sync webhook), `serialize.ts`, `admin-paths.ts`.
+- **Telegram Admin Agent (n8n):** `POST /admin/agent/telegram/sync` and job `src/jobs/telegram-snapshot-sync.ts` (every 5 minutes) push the dashboard snapshot to the unified n8n webhook `/webhook/sware` (derived from `n8n_webhook_url`, override with `SWARE_N8N_SYNC_URL`) using `X-SWare-Secret`. Smart Monitoring events post to the same `/webhook/sware` endpoint with `source: "monitoring"`; sync payloads carry `source: "sync"`; the Telegram bot webhook also points to `/webhook/sware` and is identified by the `X-Telegram-Bot-Api-Secret-Token` header. A single n8n `Classify Request` Code node routes each request to the Telegram, Monitoring, or Sync lane, and requests with an invalid secret fall into `Ignore Unauthorized`. The workflow stores the snapshot in workflow static data and serves an admin-only Telegram bot: `/ask <pertanyaan>` (free-text dashboard Q&A via the same AI key/base URL/model as Overview), `/plan [fokus]` (forward-looking plan report), `/product` (total products, ON/OFF list, top 3 best sellers), `/help`. Plain text is treated as `/ask`. Only `telegram_chat_id` (fallback `6967537825`) is authorized. The agent is read-only: it answers from the snapshot and never mutates data.
+- **Smart Monitoring event flow:** hooks in `POST /store/testimonials` (rating ≤ `low_rating_max`, severity critical for ≤2 else warning) and `POST /store/help-reports` (warning), plus `src/jobs/stock-monitoring.ts` every 15 minutes and manual scan; events honor monitoring master/event toggles, create `MonitoringReport`, then POST payload (`event`, `severity`, `title`, `message`, `telegram_text`, `parse_mode`, `chat_id`, `action_path`, `action_label`, `action_url`, `data`, `created_at`, optional `X-SWare-Secret`) to configured n8n webhook. Each event carries an admin action (`/app/overview`, `/app/products/:id`, `/app/testimoni`, `/app/reports`); Smart Monitoring cards render the same action button, and n8n turns `action_url` into a Telegram inline keyboard URL button. `action_url` base comes from `SWARE_ADMIN_URL` (fallback `ADMIN_URL`, default local `http://lvh.me:9000` which resolves to localhost and is accepted by Telegram; set `SWARE_ADMIN_URL` to the public admin URL in production). Importable workflow: `integrations/n8n/sware-smart-monitoring-workflow.json` (+ README); Webhook must be POST and connected to Telegram Send Message. Stock scan clamps negative per-variant availability to 0 before summing.
+- **Module links:** none (`src/links/` only README); custom modules use plain `*_id` columns instead of links.
+- **Subscribers:** none (`src/subscribers/` only README).
+- **Admin extensions:**
+  - `/app/settings/qris` — QRIS timeout + raw payload settings with SVG preview.
+  - `/app/cloud-storage` — Cloud Storage file table, upload/edit modal, eligible product/option wizard, blocked users selector, activity history with mobile list + detail modal.
+  - `/app/hub` — SWare Hub project table + create/edit modal with drag & drop icon upload (PNG/JPG/WEBP) and multi image preview upload.
+  - `/app/testimoni` — Testimoni table (name, rating, message, date, admin reply) with reply modal and delete confirmation; reply modal includes the shared `QuickReplyPicker` (`kind="testimonial"`) with template insert, per-template edit/delete, and Settings modal; replies stored with admin name/date.
+  - `/app/reports` — Report table (Username, message, source, date, status badge) with status selector (`Pending`/`Confirmed`/`Completed`).
+  - `/app/overview` — Overview dashboard: KPI cards, green curved SVG revenue chart (weekly 7 days / monthly real days / yearly 2026-2029), top 3 products, low stock list, recent orders/help reports/testimonials, right column with 4:5 AI Agent chat (sessions add/delete, bubbles, slash skills quick-action + Enter/click insert, removable skill chips + Batalkan skill, markdown + code blocks, quick action buttons, Enter never sends, Send button only) above Smart Monitoring report list (no input, severity styled, polls every 30s + update event).
+  - `/app/snode` — SNode Server: connection badge + refresh, server list (condition/suspended/preset badges, owner/node/allocation/specs/expiry, icon-only suspend/unsuspend/reinstall/delete), quick create (name, owner, clickable Spek Config presets, expiry 7/14/30/60/90), manual create (identity, node + primary/additional allocations, egg + docker image + startup + environment variables, optional preset/custom specs, feature limits, expiry). Both owner selectors include icon-only Create User and Edit User buttons that open a focused modal form (email, username, password with 8-character generator; create shows timezone/language, edit leaves password blank to keep it and only sends timezone when changed) and auto-select the created user.
+  - `/app/spek-config` — Spek Config preset CRUD: list + create/edit form (name, description, memory, CPU, disk, swap, IO, threads, allocation/backup/database limits) + delete.
+  - `/app/automation` — Automation settings: Chat Agent API key (masked/clear), base URL (default `https://9router.nelsencreative.com/v1`), model, custom instructions; Smart Monitoring master/event toggles, stock threshold, low-rating max, n8n webhook URL/secret, Telegram chat id, Test Monitoring/Scan Stok buttons; Skills list with add/edit/delete and large markdown editor split preview modal (`components/agent/skill-editor-modal.tsx`).
+  - Shared Quick Replies UI (`components/quick-replies/`): `quick-reply-picker.tsx` (Quick Replies list, insert-on-click, per-item edit/delete buttons, Settings button; also used in the order QRIS widget note section with `kind="order_note"`) and `quick-reply-settings-modal.tsx` (create form, drag-handle ordering persisted via reorder API, inline edit/delete for each template).
+  - Shared Agent UI (`components/agent/`): `agent-chat.tsx`, `smart-monitoring.tsx` (dedupes unchanged poll results, pauses polling when tab hidden), `markdown-viewer.tsx` (markdown + isolated code blocks with copy; per-call regex state + recursion depth guard to prevent infinite inline parsing), `revenue-line-chart.tsx`, `skill-editor-modal.tsx`.
+  - Order widgets: `order-qris-widget.tsx` (status incl. Completed, customer-visible note with Quick Replies picker, proof modal), `order-customer-contact-widget.tsx`.
+- **Authentication:** default Medusa auth (emailpass) for admin/customer; custom admin routes inherit `/admin/*` auth; store QRIS routes use optional customer auth (`allowUnauthenticated`) for ownership checks and guest order-ID capability.
+- **Integrations:** no Stripe/Adyen configuration in `medusa-config.ts`; manual QRIS uses the Medusa system payment provider.
 
 ### 3.5 Data seeding and migration scripts
 - `src/migration-scripts/initial-data-seed.ts` runs during `medusa db:migrate`. Seeds:
@@ -207,6 +327,11 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
 - `src/migration-scripts/region-store-policies.ts` fills missing store-policy metadata keys on every existing region using `DEFAULT_REGION_STORE_POLICIES`.
 - `src/lib/region-store-policies.ts` defines defaults: `return_window_days: 30`, `free_returns: false`, `shipping_rate: 10`, `handling_days_min: 0`, `handling_days_max: 1`, `transit_days_min: 2`, `transit_days_max: 3`.
 - `src/scripts/seed-demo-products.ts` is an optional `medusa exec` script creating 50 deterministic demo products (handles `demo-{n}-{type}`), extra collections/tags/options, variants capped at 12, using existing sales channel/shipping profile/categories, then reingesting search documents. Re-runs skip existing handles. Nothing in the app depends on it.
+- `src/scripts/seed-digital-catalog.ts` is an idempotent `medusa exec` script that unpublishes the physical demo products, creates 3 categories (Panel Pterodactyl, Script Bot WhatsApp, API & Credit) and 4 digital products with 30 variants and IDR prices, without shipping profiles.
+- `src/migration-scripts/indonesia-idr.ts` ensures the IDR currency, the Indonesia region (`id`), tax region, and IDR prices exist (idempotent).
+- `src/migration-scripts/qris-settings.ts` ensures QRIS settings exist.
+- `src/migration-scripts/hub-projects.ts` seeds the 8 SWare Hub projects (SKey, SLand, SNode, SGent, SBot, SLyst, SWallet, SDeck) with titles, taglines, descriptions, status, platform, release label, link name, and feature lists; existing slugs are skipped.
+- `src/migration-scripts/agent-defaults.ts` ensures the single Agent settings row (default base URL `https://9router.nelsencreative.com/v1`, model `nelsen-ai`, instructions, monitoring defaults) and seeds trial skills `REVIEW.md` (review), `ANALYTICS.md` (analytics), `SUPPORT.md` (support) when missing.
 - `instrumentation.ts` is entirely commented out; no OpenTelemetry active.
 - Tests: `jest.config.js` and `integration-tests/setup.js` exist, but no `*.spec.ts` test files were found in the repository.
 
@@ -241,13 +366,15 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
   - `/[countryCode]/cart`: cart template; `POST /[countryCode]/cart/add`: no-JS add-to-cart form handler (resolves variant from product options, creates/reuses cart, 303 to cart); `GET /[countryCode]/cart/resume/[cartId]`: activates a UCP cart and redirects to checkout.
   - `/[countryCode]/checkout`: address, shipping, payment, review steps (step in `?step=` query), checkout summary, `PaymentWrapper`.
   - Account: parallel routes `@dashboard` (overview, profile, addresses, orders, order details) and `@login` (login/register); layout shows dashboard if customer else login.
+  - `/[countryCode]/hub`: SWare Hub project list (server fetch of `/store/hub/projects`) rendered with the store product grid; `/[countryCode]/hub/[handle]`: project detail with 1:1 icon panel, metadata (platform, release, status, link), description, feature list, horizontally scrollable preview images (fixed max height, width auto) and a `Go to {link name}` button.
+  - `/[countryCode]/testimoni`: public list of all testimonials (one card per row on mobile/desktop) with name, rating, message, date and nested admin reply card (admin name, reply, date); no profile photos/avatars; empty state when none.
   - Orders: confirmation `/[countryCode]/order/[id]/confirmed`; transfer pages under `/[countryCode]/order/[id]/transfer/[token]` (accept/decline).
   - `/[countryCode]/verify-account`: email verification landing.
   - Policy/content pages: `/shipping`, `/returns` derive values from region metadata; `/terms`, `/privacy`, `/contact` are placeholder notice + static copy.
-- Non-localized API routes: `/api/payment-return`, `/buy/[items]`, `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/.well-known/ucp`, `/ucp/mcp`, `/ucp/v1/*`.
+- Non-localized API routes: `/api/payment-return`, `/api/payment-proof/[orderId]`, `/api/cloud-download/[orderId]/[fileId]`, `/api/hub-asset/icon/[handle]`, `/api/hub-asset/image/[handle]/[imageId]`, `/buy/[items]`, `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/.well-known/ucp`, `/ucp/mcp`, `/ucp/v1/*`.
 
 ### 4.4 Layout, reusable components, styling
-- Feature modules under `src/modules/<feature>`: `account`, `cart`, `categories`, `checkout`, `collections`, `common`, `home`, `layout`, `order`, `policies`, `products`, `search`, `shipping`, `skeletons`, `store`.
+- Feature modules under `src/modules/<feature>`: `account`, `cart`, `categories`, `checkout`, `collections`, `common`, `home`, `hub`, `layout`, `order`, `policies`, `products`, `search`, `shipping`, `skeletons`, `store`, `testimonials`.
 - Common UI primitives in `src/modules/common/components/ui/index.tsx` (`Text`, `Heading`, `Button`, `Container`, `Badge`, `IconBadge`, `IconButton`, `Label`, `Input`, `Table`, `RadioGroup`, `Checkbox`, `clx`) — local replacements for some `@medusajs/ui` usages. Icons under `src/modules/common/icons`.
 - Styling: Tailwind CSS `^3.0.23` via `postcss.config.js`; `tailwind.config.js` uses `@medusajs/ui-preset`, custom grey scale, radii, breakpoints (`2xsmall 320`, `xsmall 512`, `small 1024`, `medium 1280`, `large 1440`, `xlarge 1680`, `2xlarge 1920`), Inter font stack, animations. `tailwindcss-radix` plugin. `globals.css`: Tailwind layers, `content-container` (`max-w-[1440px] px-6`), `.contrast-btn`, typography classes (`text-small-regular`, `text-2xl-semi`, etc.), scrollbar/autofill utilities.
 - Design system: SWare Brutalist-Tech / Editorial Commerce theme implemented from `RE-DESIGN.md` — orange `#FF5A02` accent, near-black `#0C0C0C`, light/dark semantic CSS variables in `globals.css`, square corners for cards/buttons/inputs (Tailwind radius overrides, badges may use `rounded-full`), divider-based grids (`.product-grid`), square 1:1 product media (`Thumbnail`). Medusa `ui-*` preset variables are remapped to the SWare palette so both APIs resolve to one token set.
@@ -268,7 +395,7 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
 - Storefront search client `src/lib/search-client.ts`: `createInstantSearchAdapter` to `POST /store/search` via sdk, index `product`, `match_strategy: "last"`, numeric attributes min/max price per indexed currency.
 
 ### 4.7 Catalog, product, cart, checkout, account
-- **Catalog:** `/store` uses search index; categories/collections/search page use Store API product list. Category/collection pages support `sortBy`, `page`, `optionValueIds`. Product cards use `ProductPreview`, `Thumbnail`, price formatting via money utils.
+- **Catalog:** `/store` uses search index; categories/collections/search page use Store API product list. Category/collection pages support `sortBy`, `page`, `optionValueIds`. Product cards use `ProductPreview`, `Thumbnail`, price formatting via money utils, and a description snippet (`getProductDescriptionSnippet`, max 100 chars ending `...`) between title and price.
 - **Product detail:** variant selection by option IDs, preselected in-stock variant or first variant, `?v_id=` URL sync, stock via `isVariantInStock`, no-JS form posts to `/[countryCode]/cart/add`, JS adds via `addToCart` server action. Related products, variant image gallery, product tabs, JSON-LD/OG metadata.
 - **Cart:** cookie-backed cart ID; server actions `getOrSetCart`, `addToCart`, `updateLineItem`, `deleteLineItem`, `setShippingMethod`, `applyPromotions`, `initiatePaymentSession`, `setAddresses`, `placeOrder`, `updateRegion`; cart dropdown and mismatch banner. Gift card/discount removal helpers are commented out/empty stubs.
 - **Checkout:** multi-step form (`step=address|delivery|payment|review`), shipping options from `/store/shipping-options`, payment providers from `/store/payment-providers`, `PaymentWrapper` for Stripe/Medusa Payments, `PaymentButton` dispatches Stripe-like / Adyen / manual (`pp_system_default`) / default disabled.
@@ -276,7 +403,10 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
   - Adyen: `@adyen/adyen-web` Drop-in (Card, Apple Pay, Google Pay) using `NEXT_PUBLIC_ADYEN_CLIENT_KEY`/`NEXT_PUBLIC_ADYEN_ENVIRONMENT`; `submitAdyenPayment` server action updates payment session and completes cart; return URL `/api/payment-return?redirectResult=...`.
   - Manual: test payment button (dev helper) calls `placeOrder`.
   - `/api/payment-return` handles Stripe PaymentIntent return and Adyen redirect return; validates session data, sets cart cookie, places order or redirects back with errors.
-- **Account:** register/login via `sdk.auth.register`/`login` (customer + emailpass); email verification flow stores pending customer in cookie and creates customer on login; JWT httpOnly cookie (`sameSite: lax`); profile update, addresses CRUD, order list/details, order transfer request/accept/decline, sign out. Account layout footer links to `/customer-service`, but no such route exists.
+- **Account:** register/login via `sdk.auth.register`/`login` (customer + emailpass); email verification flow stores pending customer in cookie and creates customer on login; JWT httpOnly cookie (`sameSite: lax`); profile update (including phone/WhatsApp), addresses CRUD, order list/details, order transfer request/accept/decline, sign out. The account layout footer links to `/customer-service`, but no such route exists.
+- **Manual QRIS payment:** checkout payment review shows the manual QRIS method; order confirmation/details render `QrisPaymentPanel` with generated QR SVG, countdown, customer note, admin note, cancel action, payment proof upload/preview/delete, and an "Already Paid" confirmation. Proof/proxy routes are `/api/payment-proof/[orderId]`; confirmed and completed orders show `DigitalDownloads` (eligible Cloud Storage files) via `/api/cloud-download/[orderId]/[fileId]`.
+- **Testimoni & Need Help:** order detail renders `TestimonialSection` when the QRIS payment status is `COMPLETED`: name input, rating button-dropdown (1-5), testimonial textarea, submit, and read-only submitted testimonial with admin reply (no customer edit/delete). A reusable `NeedHelp` toggle (one textarea + submit) appears under the testimonial textarea, on the order detail for all statuses, in the footer, on the home closing CTA, and on product pages; its reports are stored via `/store/help-reports` and customer reports with statuses (`Pending`/`Confirmed`/`Completed`) are listed on the order detail. `/testimoni` lists all testimonials publicly. Home fetches `/store/testimonials/preview` (limit 8) and shows up to 6 preview cards without admin replies (falls back to existing demo section when no real testimonials exist). Storefront server actions live in `lib/data/feedback.ts`; types/formatters in `lib/util/feedback.ts`.
+- **SWare Hub:** topbar (desktop) and mobile side menu include `SWare Hub` and `Orders` entries; `/hub` lists projects in `product-grid` cards whose 1:1 media uses the `.sware-hatch` diagonal pattern with the app icon at ~44% of the area; `/hub/[handle]` renders the detail page, preview images through `/api/hub-asset/*` proxies.
 - **Locale:** cookie-based locale (`_medusa_locale`), language selector in side menu fetching `/store/locales` (returns null on failure/404); locale sent on cart creation and SDK requests. Backend has no localization module/plugin configured in `medusa-config.ts`; depending on Medusa version the endpoint may be unavailable, handled gracefully.
 - **Store policies:** pages read region metadata keys (written by migration scripts). `getRegionPolicies` returns null if any required value is missing/invalid, so pages show `PoliciesUnavailable` instead of guesses. `store-policies` util builds schema.org shipping/return policy objects used in product JSON-LD.
 - **Agent-facing features:**
@@ -304,15 +434,34 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
 ### Backend
 | File | Responsibility |
 |---|---|
-| `apps/backend/medusa-config.ts` | Database URL, HTTP CORS/secrets; no modules/plugins configured |
+| `apps/backend/medusa-config.ts` | Database URL, HTTP CORS/secrets; registers `qris`, `cloud`, `hub` modules |
 | `apps/backend/package.json` | Medusa scripts (`build`, `start`, `dev`, `lint`, three test modes) and deps |
-| `apps/backend/src/api/middlewares.ts` | Applies store-search middleware to `POST /store/search` |
+| `apps/backend/src/api/middlewares.ts` | Store search middleware, QRIS/cloud validators, optional customer auth, multer upload middleware |
 | `apps/backend/src/search/product.ts` | Product search index schema, events, seed/consume hooks |
 | `apps/backend/src/search/helpers/*.ts` | Option value flattening, pricing fields/load, event->product ID resolution |
+| `apps/backend/src/lib/storage.ts` | Local persistent storage root/buckets, safe key resolution, read/save/delete |
+| `apps/backend/src/lib/file-validation.ts` | Size/extension/MIME/magic-byte validation for proofs, cloud files, Hub media |
 | `apps/backend/src/lib/region-store-policies.ts` | Store-policy metadata defaults/types |
-| `apps/backend/src/migration-scripts/initial-data-seed.ts` | Initial store/region/shipping/catalog seed on migrate |
-| `apps/backend/src/migration-scripts/region-store-policies.ts` | Backfills policy metadata on regions |
-| `apps/backend/src/scripts/seed-demo-products.ts` | Optional 50-product demo seed (`medusa exec`) |
+| `apps/backend/src/modules/qris/**` | QRIS models, service, workflows, migrations, payload/SVG utilities |
+| `apps/backend/src/modules/cloud/**` | Cloud Storage models/service/serializer/migrations + eligibility rules |
+| `apps/backend/src/modules/hub/**` | SWare Hub project/image models, service, serializer, migration |
+| `apps/backend/src/modules/feedback/**` | Testimonial + HelpReport + QuickReply models, service, serializer, migrations |
+| `apps/backend/src/modules/agent/**` | Agent settings/skills/sessions/messages/monitoring models, service, analytics/openai/chat/context/monitoring utils, migration |
+| `apps/backend/src/modules/snode/**` | SNode preset/server models, service, Application API client, serializer, migration |
+| `apps/backend/src/jobs/snode-expire-servers.ts` | Every-15-minute SNode expiry auto-suspend job |
+| `apps/backend/src/api/admin/snode/**` | SNode overview, allocations, preset CRUD, server create/actions admin routes |
+| `apps/backend/src/admin/lib/snode-api.ts` | SNode admin types + fetch helpers |
+| `apps/backend/src/admin/components/snode/user-form-modal.tsx` | SNode user create/edit modal (email, username, password generator, timezone, language) |
+| `apps/backend/src/admin/routes/{snode,spek-config}/page.tsx` | SNode Server and Spek Config admin pages |
+| `apps/backend/src/workflows/{qris,cloud,hub,feedback,agent}/**` | Create/update/expire/delete/reply/status/chat/report workflows with compensations |
+| `apps/backend/src/jobs/expire-qris-payments.ts` | Every-minute QRIS expiry sweep |
+| `apps/backend/src/jobs/stock-monitoring.ts` | Every-15-minute Smart Monitoring stock scan |
+| `apps/backend/src/migration-scripts/*.ts` | Initial seed, region policies, IDR/Indonesia, QRIS settings, Hub projects, Agent defaults/skills |
+| `integrations/n8n/sware-smart-monitoring-workflow.json` | Importable n8n workflow (Webhook -> Telegram -> Respond) |
+| `apps/backend/src/admin/lib/agent-api.ts` | Admin Overview/Agent/Automation types + fetch helpers |
+| `apps/backend/src/admin/components/agent/**` | Agent chat, Smart Monitoring, markdown viewer, green revenue chart, skill editor modal |
+| `apps/backend/src/admin/routes/{overview,automation}/page.tsx` | Overview dashboard and Automation settings/skills pages |
+| `apps/backend/src/scripts/{seed-demo-products,seed-digital-catalog}.ts` | Optional demo seed + idempotent digital catalog seed |
 | `apps/backend/src/api/store/custom/route.ts` | Placeholder store route returning 200 |
 | `apps/backend/src/api/admin/custom/route.ts` | Placeholder admin route returning 200 |
 | `apps/backend/jest.config.js` | Jest config; test match selected via `TEST_TYPE` |
@@ -332,6 +481,15 @@ Not implemented (dirs contain only scaffold `README.md` unless noted):
 | `apps/storefront/src/lib/util/site.ts` | Store name, origin, country code helpers |
 | `apps/storefront/src/lib/util/store-policies.ts` | Region metadata -> policy model + schema.org builders |
 | `apps/storefront/src/lib/ucp/*` | UCP/MCP agent commerce implementation |
+| `apps/storefront/src/lib/data/hub.ts` | SWare Hub Store API reads |
+| `apps/storefront/src/modules/hub/**` | Hub project card, list template, detail template |
+| `apps/storefront/src/modules/testimonials/**` | Testimoni list card + template |
+| `apps/storefront/src/modules/common/components/need-help/index.tsx` | Need Help report toggle/form |
+| `apps/storefront/src/modules/order/components/{testimonial-section,order-help-reports}/**` | Order testimonial form/read-only card + report status list |
+| `apps/storefront/src/lib/data/feedback.ts` | Testimonial/help report server actions + reads |
+| `apps/storefront/src/app/[countryCode]/(main)/hub/**` | `/hub` list and `/hub/[handle]` detail pages |
+| `apps/storefront/src/app/[countryCode]/(main)/testimoni/**` | `/testimoni` list page |
+| `apps/storefront/src/app/api/{payment-proof,cloud-download,hub-asset}/**` | Authenticated proof/download and public Hub media proxies |
 | `apps/storefront/src/app/[countryCode]/(main)/layout.tsx` | Nav/Footer wrapper, cart banner/nudge |
 | `apps/storefront/src/modules/store/templates/index.tsx` | Store listing InstantSearch setup |
 | `apps/storefront/src/modules/products/templates/*` | Product page UI |
@@ -388,6 +546,13 @@ Seen in `.env.template` and/or local `.env`:
 - `JWT_SECRET` — JWT signing secret.
 - `COOKIE_SECRET` — cookie signing secret.
 - `REDIS_URL` — present in template/local env; not referenced by `medusa-config.ts`.
+- `SWARE_STORAGE_DIR` — optional absolute path overriding the default local storage root (valid for deployment volume).
+- `SWARE_ADMIN_URL` — optional public base URL of the admin dashboard used for Smart Monitoring/Telegram action buttons (fallback `ADMIN_URL`, then `http://lvh.me:9000`).
+- `SWARE_N8N_SYNC_URL` — optional explicit URL for the Telegram dashboard snapshot sync webhook; otherwise derived from `n8n_webhook_url` as `/webhook/sware`.
+- `SNODE_API_URL` — SNode Application API base URL (e.g. `https://<panel>/api/application`).
+- `SNODE_API_KEY` — SNode Application API key (`papp_...`, read+write).
+- `SNODE_PANEL_URL` — optional public SNode panel URL shown in the admin dashboard.
+- `SNODE_DEFAULT_EGG_NAME` — optional egg name used by quick-create (default `Node.js generic`).
 - `DB_NAME` — present in template; not referenced by `medusa-config.ts`.
 - `AUTH_MFA_ENCRYPTION_KEY` — present in local env (MFA encryption key); not in template.
 - `MEDUSA_ADMIN_ONBOARDING_TYPE`, `MEDUSA_ADMIN_ONBOARDING_NEXTJS_DIRECTORY` — present in local env (admin onboarding hints); not in template.
@@ -488,21 +653,26 @@ No storefront test script/test suite exists. No dedicated `format` script; `pret
 
 ### Implemented and working (per inspection)
 - Monorepo npm/Turbo setup; backend Medusa 2.25.3 and Next.js 16.5.1 storefront.
-- Backend default Medusa commerce capabilities; DB migrations/seed via `db:migrate`; store policies metadata backfill; optional demo product script.
+- Backend default Medusa commerce capabilities; DB migrations/seed via `db:migrate`; store policies metadata backfill; IDR/Indonesia seed; digital catalog seed; SWare Hub project seed; optional demo product script.
 - Custom product search index + `/store/search` middleware.
-- Storefront region/country routing, home, catalog listing (InstantSearch on `/store`; server lists on category/collection/search), product detail/variants/gallery/related, cart, multi-step checkout with Stripe-like/Adyen/manual UI, account/login/register/addresses/orders/transfers/email verification, policy pages, SEO/JSON-LD/sitemap/robots, llms.txt, product Markdown, UCP REST+MCP profile and cart permalink.
-- SWare Brutalist-Tech redesign from `RE-DESIGN.md`: tokens/theme system, ticker + header, desktop/mobile navigation, category grid, shared `ProductCard`, 1:1 product media, editorial hero, divider-based product grid and filters drawer, redesigned PDP/cart/checkout/account/footer, footer/account/category rebranded from Medusa Store to SWare; no new dependencies added.
-- Docs: `AGENTS.md`, `CLAUDE.md`, `README.md`, `RE-DESIGN.md`, now `STRUCTURE.md`.
+- Custom modules `qris`, `cloud`, `hub`, `feedback`, `agent` with migrations, services, workflows, admin pages (`/app/settings/qris`, `/app/cloud-storage`, `/app/hub`, `/app/testimoni`, `/app/reports`, `/app/overview`, `/app/automation`) and order widgets; Quick Reply templates for testimonial replies and order notes (CRUD + drag reorder); local persistent file storage for payment proofs, cloud files and Hub media; QRIS status `COMPLETED` terminal state with `completed_at`.
+- AI Admin Copilot: Overview analytics from real database, session-scoped chat with OpenAI-compatible endpoint, markdown/code rendering, quick action buttons, slash-triggered markdown Skills (seeded REVIEW/ANALYTICS/SUPPORT), Smart Monitoring reports (stock/rating/help/test events) with n8n webhook forwarding + importable n8n workflow JSON.
+- Storefront region/country routing, home, catalog listing (InstantSearch on `/store`; server lists on category/collection/search), product detail/variants/gallery/related, cart, digital-only checkout with manual QRIS payment + payment proof + confirmation, order details with Digital Downloads + Testimoni form + Need Help/report statuses, account/login/register/addresses/orders/transfers/email verification, SWare Hub list/detail pages, Testimoni list page, nationwide policy pages, SEO/JSON-LD/sitemap/robots, llms.txt, product Markdown, UCP REST+MCP profile and cart permalink.
+- SWare Brutalist-Tech redesign from `RE-DESIGN.md`: tokens/theme system, ticker + header, desktop/mobile navigation (including `SWare Hub` and `Orders` entries), category grid, shared `ProductCard` with description snippet, 1:1 product media, editorial hero, divider-based product grid and filters drawer, redesigned PDP/cart/checkout/account/footer.
+- Docs: `AGENTS.md`, `CLAUDE.md`, `README.md`, `RE-DESIGN.md`, `STRUCTURE.md`, `changelogs/0001-0011`.
 
 ### New storefront files added by the redesign
-`src/modules/common/components/{theme-provider,theme-switcher,breadcrumbs,section-heading}/index.tsx`, `src/modules/layout/components/{ticker,nav-links}/index.tsx`, `src/modules/products/components/product-card/index.tsx`, `src/modules/home/components/category-grid/index.tsx`.
+`src/modules/common/components/{theme-provider,theme-switcher,breadcrumbs,section-heading}/index.tsx`, `src/modules/layout/components/{ticker,nav-links}/index.tsx`, `src/modules/products/components/product-card/index.tsx`, `src/modules/home/components/category-grid/index.tsx`, `src/modules/hub/**`, `src/lib/data/hub.ts`, `src/lib/util/hub.ts`.
 
 ### Not implemented / placeholders
-- Storefront policy pages `/terms`, `/privacy`, `/contact` still render placeholder copy (`PlaceholderNotice`); backend payment providers and missing `/customer-service` route unchanged.
-- Custom backend modules, module links, custom workflows, subscribers, scheduled jobs, custom services, admin widgets/pages.
-- Custom backend API endpoints beyond the two placeholder `custom` GET routes and search middleware.
+- SWare Hub icons and preview images are placeholders until uploaded through `/app/hub`; seeded projects have no icon link/URL.
+- Home Testimoni section falls back to the existing demo/simulated testimonials when no real testimonials exist; real previews omit admin replies, and page home uses ISR (`force-static`, `revalidate = 60`) so new testimonials can take up to ~60s to appear on home.
+- Testimonial page cards intentionally omit profile photos/avatars (both customer and admin), per requirement; name, rating, message, date, and admin reply name/text/date are shown.
+- Help reports have no admin delete endpoint; admin can change status only. Guest reports use `Guest` as display name.
+- Storefront policy pages `/terms`, `/privacy`, `/contact` still render placeholder copy (`PlaceholderNotice`); missing `/customer-service` route unchanged.
+- Module links: none; custom modules reference IDs directly.
+- Subscribers: none.
 - Stripe/Adyen/Medusa Payments provider configuration in backend (storefront UI exists, but providers must be configured/registered in Medusa before they appear).
-- Storefront customer-service page referenced by account layout (`/customer-service`).
 - Storefront automated tests and backend test specs (Jest harness only).
 - Working root `backend:seed` script (backend lacks matching `seed` script).
 - Storefront `.env.template` referenced by README (file absent).
@@ -524,10 +694,17 @@ No storefront test script/test suite exists. No dedicated `format` script; `pret
 - **Frontend compatibility:** Next.js 16.5.1 has breaking changes vs older training data; `apps/storefront/AGENTS.md` instructs reading `node_modules/next/dist/docs/` before coding. Backend should read installed `node_modules/@medusajs/*/AGENTS.md` for exact APIs.
 - **Seller/admin onboarding:** `lib/data/onboarding.ts` hardcodes `http://localhost:7001/a/orders/...` (upstream starter leftover); not wired to production.
 - **Stubbed cart functions:** `applyGiftCard`, `removeDiscount`, `removeGiftCard` in `lib/data/cart.ts` are commented out/empty.
-- **Root workspace:** no git metadata; do not rely on git commands without verifying repo state.
+- **Git:** repo has .git; check git status before assuming clean state (previous task work may be uncommitted).
 - **Environment:** local `.env`/`.env.local` contain secrets and extra keys not in templates; never print or commit.
 - **Pre-existing verification debt (storefront):** `npx tsc --noEmit` reports two existing `SearchClient` type errors in `modules/layout/components/search/index.tsx` and `modules/store/templates/index.tsx` (build ignores TS errors); `npx eslint .` reports pre-existing errors in `src/lib/data/cart.ts` (stubbed gift-card/discount functions, `any`/unused args, `@ts-ignore`) and several React hook warnings. Redesign did not introduce new type or lint errors.
 - **Policy placeholders:** `/terms`, `/privacy`, `/contact` are still placeholder content (restyled as SWare pages); replace before launch.
+- **Local file storage:** payment proofs, cloud files and SWare Hub media are written to `.sware-storage/` (or `SWARE_STORAGE_DIR`). A redeploy without a persistent volume loses binaries while DB rows remain; production needs persistent storage/object storage. Stored media is served through authenticated admin routes and public Hub proxies, never as direct filesystem paths.
+- **Feedback/testimonial lifecycle:** `POST /store/testimonials` requires customer auth, order ownership, QRIS status `COMPLETED`, and is limited to one testimonial per order; users have no edit/delete actions (admin-only delete via dashboard). `CONFIRMED -> COMPLETED` is the only transition into `COMPLETED`; `COMPLETED` is terminal. Cloud download eligibility accepts both `CONFIRMED` and `COMPLETED` payment statuses.
+- **Quick Replies:** stored in `quick_reply` table with `kind` separating `testimonial` replies from `order_note` notes; the picker inserts template text by appending to existing textarea content with a newline (never overwrites typed text); per-template edit opens the Settings modal focused on that template; ordering uses native HTML5 drag events on a grip handle (no extra dnd dependency) and persists via `/admin/quick-replies/reorder`.
+- **Need Help placement:** reusable toggle exists in footer (all pages), home closing CTA, product page, and order detail (inside testimonial section when completed, and as a standalone block for other statuses); report status list on order detail is fetched with customer auth so guests see no list.
+- **Agent/n8n limitations:** API key, n8n secret, and Telegram chat id are stored in the `agent_setting` DB row (API key/secret are never returned in API responses; no encryption at rest). Chat requests send a compact DB snapshot limited to 200 products / 250 customers / 120 orders / 100 testimonials & reports / 150 QRIS payments / 100 cloud files; data beyond limits is not visible to the agent. The Telegram agent uses the same snapshot builder via `telegram-sync.ts`, refreshed every 5 minutes by `telegram-snapshot-sync` (or manually via `POST /admin/agent/telegram/sync`), so Telegram answers can lag up to ~5 minutes behind the database. Telegram `/ask` and `/plan` call the OpenAI-compatible endpoint directly from n8n using the API key injected in the `SWare AI Chat` node header and the `ai_endpoint`/`ai_model` values in the snapshot; changing the API key in Automation requires updating the remote n8n node header, while base URL/model changes propagate on the next sync. The sync webhook validates `X-SWare-Secret`; the Telegram webhook validates `X-Telegram-Bot-Api-Secret-Token`, and only `telegram_chat_id` (fallback `6967537825`) is authorized. The remote n8n workflow stores the bot token, webhook secret, sync secret, and AI key in node parameters; the repo JSON intentionally uses env placeholders. Chat history keeps the last 30 messages of the active session as model context (all messages remain stored until session deletion); Telegram commands are stateless (no cross-command history). Monitoring AI generation has a 20s timeout and falls back to deterministic Telegram Markdown without emoji; n8n webhook timeout is 8s and failures do not block report storage. Stock monitoring only evaluates `published` products whose variants use managed inventory (unlimited/unmanaged digital variants are skipped); stock events dedupe per product for 6 hours. Analytics revenue is based on QRIS payments with status `CONFIRMED|COMPLETED` and uses IDR when present, otherwise the most common paid currency; charts do not convert mixed currencies. Customer testimonial/help-report requests await the monitoring dispatch when enabled (AI generation timeout 20s + n8n webhook timeout 8s), so slow AI/n8n endpoints can add latency to those customer submissions. The remote n8n workflow (`SWare Smart Monitoring`, ID `oTGX0I53tQPY12b7`) has the bot token and secrets embedded directly; the repo JSON uses `$env.*` placeholders and must be injected at deploy. Telegram inline URL buttons reject `localhost`; default `http://lvh.me:9000` is accepted by Telegram but resolves to the user's local machine, so production must set `SWARE_ADMIN_URL` to a public admin URL for working buttons.
+- **SWare Hub media:** icons/previews are optional placeholders; storefront falls back to initials when no icon is uploaded. Preview images render at a fixed container height with `width: auto` and horizontal scrolling.
+- **Storefront `.env.template`:** still absent (README drift) — `.env.local` holds working keys locally.
 
 ---
 
